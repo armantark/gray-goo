@@ -169,4 +169,10 @@ Rebuild the music with MuseScore 4, Muse Sounds, LilyPond, sox and FFmpeg instal
 uv run scripts/build_music.py
 ```
 
+Sugar Water also has a wordless sing-along part for baritone, `assets/source/music/sugar_water_voice.ly`. This command prints it and renders a guide voice alone and over the game track, all in `builds/music/voice/`:
+
+```sh
+uv run scripts/build_voice_guide.py
+```
+
 Godot’s license and third-party notices are included under `licenses/` and in both exports. All models, textures, sound effects, and music were generated for this project; the music uses sampled instruments from Muse Sounds and the Larry Seyer upright bass. The project is shelved after this release.
