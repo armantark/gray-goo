@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Figure := preload("res://src/levels/skate_figure.gd")
+
 # One concrete skate bowl in a small city park. The bowl sits east of center; the wind off the
 # street to the north blows litter over its north coping, and the litter rolls down and gathers
 # in the south gutter. Riders carve laps on its walls. The park's big vert quarter pipe stands on
@@ -311,8 +313,8 @@ var _parked: Array[Food] = [null, null, null, null]
 var _runaways: Dictionary
 var _time := 0.0
 var _detail_tier := 0
-# The one-piece skateboard model's texture with its red deck repainted in the placed boards' deck color.
-var _deck_texture: Texture2D
+static var _board_material: ShaderMaterial
+static var _kits: Array[ShaderMaterial] = []
 
 func definition() -> Dictionary:
 	var concrete := ShaderMaterial.new()
@@ -351,7 +353,7 @@ func _bowl_distance(at: Vector2) -> float:
 func build(world: GameWorld) -> void:
 	_world = world
 	_build_bowl()
-	_paint_deck()
+	_paint_models()
 	_build_street()
 	var litter := "Wind off the street blows litter over the north coping, and it rolls down into the bowl's gutter."
 	var hardware := "Hardware shaken loose from riders' trucks rolls down into the bowl's gutter."
@@ -443,9 +445,10 @@ func _rider(rider: Food) -> void:
 	var person := Art.model("skater", RIDER_FIGURE * size)
 	rider.visual.add_child(person)
 	person.position.y = 0.3 * board.radius / 1.18
+	var figure := _dress(person, _riders.size(), true)
 	var offset := Vector2((rider.position.x - BOWL.x) / STRETCH, rider.position.z - BOWL.y)
-	rider.part_consumed.connect(_rider_changed.bind(rider))
-	_riders.append({"food": rider, "board": board, "phase": offset.angle(), "radius": offset.length(),
+	rider.part_consumed.connect(_rider_changed.bind(rider, figure))
+	_riders.append({"food": rider, "board": board, "figure": figure, "phase": offset.angle(), "radius": offset.length(),
 		"pace": 2.0 / (offset.length() * STRETCH), "sway": rider.rotation.y})
 	_step_rider(_riders[-1])
 
@@ -474,10 +477,12 @@ func _board_changed(part: Food, board: Food) -> void:
 		board.set_meta("lost_wheel", true)
 		board.rotation.z = -signf(part.position.x) * 0.25
 
-func _rider_changed(part: Food, rider: Food) -> void:
+func _rider_changed(part: Food, rider: Food, figure: MeshInstance3D) -> void:
 	if part.title == "Skateboard" or part.model_name.is_empty():
 		rider.title = "Standing skater"
 		rider.visual.get_child(0).position.y = 0.0
+		figure.set_blend_shape_value(0, 0.0)
+		figure.set_blend_shape_value(1, 0.0)
 
 func _rail_changed(part: Food, rail: Food) -> void:
 	var bar: Node3D = rail.visual.get_child(0)
@@ -526,6 +531,10 @@ func _roll(mover: Dictionary, delta: float, friction: float, wind: float) -> Vec
 
 # Skaters on foot walk in along the service lane and head for a spot on the south plaza.
 func _walk(mover: Dictionary, delta: float) -> Vector2:
+	if not mover.has("figure"):
+		mover.figure = _dress(mover.food.visual, int(mover.seed * _kits.size()), false)
+		mover.food.visual.rotation.y = PI * 0.5
+	Figure.stride(mover.figure, mover.age * 4.0 + mover.seed * 4.0)
 	var goal := Vector2(lerpf(-18.0, 26.0, mover.seed), 22.0 + 3.0 * sin(mover.seed * 17.0))
 	var step: Vector2 = (goal - mover.at).limit_length(1.8 * delta)
 	return mover.at + step + step.orthogonal() * sin(mover.age * 6.0) * 0.15
@@ -620,27 +629,51 @@ func _one_piece(board: Food) -> void:
 		_world._retire(part)
 	board.collect_when_empty = false
 	board.simplify("skateboard")
-	for mesh: MeshInstance3D in board.visual.find_children("*", "MeshInstance3D", true, false):
-		for surface in mesh.mesh.get_surface_count():
-			mesh.set_surface_override_material(surface, Art.material(Color.WHITE, 0.0, _deck_texture))
+	var deck: MeshInstance3D = board.visual.find_children("*", "MeshInstance3D", true, false)[0]
+	deck.set_surface_override_material(0, _board_material)
 
-# The skateboard model paints its deck red and a placed board's deck is teal, so the one-piece form
-# repaints the red, keeping its shading, and the board keeps its color across the jump. Built once
-# with the level, so the jump does not stall on it.
-func _paint_deck() -> void:
-	var model := Art.model("skateboard", 1.0)
-	var mesh: MeshInstance3D = model.find_children("*", "MeshInstance3D", true, false)[0]
-	var image: Image = (mesh.mesh.surface_get_material(0) as StandardMaterial3D).albedo_texture.get_image()
-	model.free()
-	image.decompress()
-	var red := Art.food_color("skateboard")
-	var deck := Art.food_color("board")
-	for y in image.get_height():
-		for x in image.get_width():
-			var texel := image.get_pixel(x, y)
-			if absf(texel.r - red.r) + absf(texel.g - red.g) + absf(texel.b - red.b) < 0.3:
-				image.set_pixel(x, y, deck * (texel.get_luminance() / red.get_luminance()))
-	_deck_texture = ImageTexture.create_from_image(image)
+func _dress(person: Node3D, index: int, riding: bool) -> MeshInstance3D:
+	var figure: MeshInstance3D = person.find_children("*", "MeshInstance3D", true, false)[0]
+	Figure.prepare(figure, riding)
+	figure.set_surface_override_material(0, _kits[index % _kits.size()])
+	return figure
+
+# Make the one-piece board match the separate deck and wheels across a jump.
+# Bake once, so neither a moving skater nor a jump pays for recoloring an atlas.
+func _paint_models() -> void:
+	if _board_material != null:
+		return
+	_board_material = _paint("skateboard", {
+		Art.food_color("skateboard"): [Art.food_color("board")],
+		Color("68d6b4"): [Art.food_color("wheel")],
+	})[0]
+	_kits = _paint("skater", {
+		Art.food_color("skater"): [Color("ef5443"), Color("6485dc"), Color("f0ad28"), Color("5b9f92")],
+		Color("ba8966"): [Color("b97755"), Color("d6a27c"), Color("8a543d"), Color("ba8966")],
+		Color("473d32"): [Color("3e3029"), Color("a06135"), Color("30272d"), Color("473d32")],
+	})
+
+func _paint(model: String, palette: Dictionary) -> Array[ShaderMaterial]:
+	var texture: Texture2D = load(Art.manifest()[model].texture)
+	var source := texture.get_image()
+	var copies: Array[Image] = []
+	for index in palette.values()[0].size():
+		copies.append(source.duplicate())
+	for y in source.get_height():
+		for x in source.get_width():
+			var pixel := source.get_pixel(x, y)
+			for swatch: Color in palette:
+				var delta := pixel - swatch
+				if absf(delta.r) + absf(delta.g) + absf(delta.b) < 0.15:
+					var shade := pixel.get_luminance() / swatch.get_luminance()
+					for index in copies.size():
+						copies[index].set_pixel(x, y, palette[swatch][index] * shade)
+					break
+	var materials: Array[ShaderMaterial] = []
+	for image in copies:
+		image.generate_mipmaps()
+		materials.append(Art.material(Color.WHITE, 0.0, ImageTexture.create_from_image(image)))
+	return materials
 
 func _step_rider(item: Dictionary) -> void:
 	var rider: Food = item.food
@@ -651,12 +684,15 @@ func _step_rider(item: Dictionary) -> void:
 	var radius: float = item.radius + (sin(phase * 2.0 + item.sway) - sin(item.phase * 2.0 + item.sway)) * 1.1
 	var at: Vector2 = BOWL + Vector2(cos(phase) * STRETCH, sin(phase)) * radius
 	var movement := Vector2(at.x - rider.position.x, at.y - rider.position.z)
+	var previous := rider.position
 	rider.position = Vector3(at.x, ground_height(Vector3(at.x, 0, at.y)), at.y)
 	if movement.length_squared() > 0.0000001:
 		rider.rotation.y = atan2(-movement.y, movement.x)
 	else:
 		rider.rotation.y = atan2(-cos(phase), -sin(phase) * STRETCH)
 	_align_to_ground(rider)
+	Figure.carve(item.figure, phase, item.sway)
+	_spin_wheels(board, previous.distance_to(rider.position))
 
 func _step_board(item: Dictionary, delta: float) -> void:
 	var board: Food = item.food
@@ -675,12 +711,17 @@ func _step_board(item: Dictionary, delta: float) -> void:
 		board.rotation.y = atan2(-velocity.y, velocity.x)
 		if not board.get_meta("lost_wheel", false):
 			_align_to_ground(board)
-			for part in board.parts:
-				if part.active and part.model_name == "wheel":
-					part.visual.rotation.z -= velocity.length() / part.radius * delta
-					var axle := Vector3.UP * float(Art.manifest().wheel.height) * 0.5
-					part.visual.position = Vector3.UP * part.height * 0.5 - part.visual.basis * axle
+			_spin_wheels(board, at.distance_to(board.position))
 	item.velocity = velocity
+
+func _spin_wheels(board: Food, distance: float) -> void:
+	if board.simple:
+		return
+	var axle := Vector3.UP * float(Art.manifest().wheel.height) * 0.5
+	for part in board.parts:
+		if part.active and part.model_name == "wheel":
+			part.visual.rotation.z -= distance / part.radius
+			part.visual.position = Vector3.UP * part.height * 0.5 - part.visual.basis * axle
 
 func _align_to_ground(food: Food) -> void:
 	var at := food.global_position
