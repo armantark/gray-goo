@@ -413,9 +413,7 @@ func _spiral_cloud() -> ArrayMesh:
 		Vector2(0.75, -0.13), Vector2(0.86, 0.31), Vector2(0.8, 0.78)])
 	var cloud := SurfaceTool.new()
 	cloud.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	var dust: ShaderMaterial = _dust.duplicate()
-	dust.set_shader_parameter("spiral", true)
-	cloud.set_material(dust)
+	cloud.set_material(_dust)
 	for index in line.size():
 		var t := float(index) / (line.size() - 1)
 		var along := (line[mini(index + 1, line.size() - 1)] - line[maxi(index - 1, 0)]).normalized()
@@ -459,6 +457,7 @@ func _supercluster(core: Food) -> void:
 	_group(core, CORE, Color(0.36, 0.32, 0.26))
 	# The knot's model reaches 1.08 times its manifest radius.
 	var knot := Art.model("knot", core.radius / 1.08)
+	_gas_profile(knot, "knot", true)
 	core.visual.add_child(knot)
 
 func _galaxy(parent: Food, kind: String, at: Vector2, size: float, turn: float) -> void:
@@ -537,14 +536,19 @@ func _gas(food: Food) -> void:
 	var radius := float(Art.manifest()[food.model_name].radius)
 	match food.model_name:
 		"elliptical_galaxy":
-			for body: MeshInstance3D in food.visual.find_children("*", "MeshInstance3D", true, false):
-				body.get_active_material(0).set_shader_parameter("ellipse", Vector2(radius, 0.6 * radius))
+			_gas_profile(food.visual, "ellipse", Vector2(radius, 0.6 * radius))
 		"nebula":
 			_glow(food.visual, radius * 2.4, Color("be855b"), 0.57)
 		"dwarf_galaxy":
 			_glow(food.visual, radius * 2.3, Color("759bbe"), 0.75)
 		"galaxy_group":
 			_glow(food.visual, radius * 2.1, Color("68768a"), 0.82)
+
+func _gas_profile(visual: Node3D, profile: String, value: Variant) -> void:
+	for body: MeshInstance3D in visual.find_children("*", "MeshInstance3D", true, false):
+		var material: ShaderMaterial = body.get_active_material(0)
+		material.set_shader_parameter(profile, value)
+		material.set_shader_parameter("turbulence", _turbulence)
 
 func _spiral_changed(part: Food, galaxy: Food) -> void:
 	if part.model_name != "galaxy_arm":
@@ -630,6 +634,7 @@ func _simplify_spirals() -> void:
 			for part in galaxy.parts:
 				_world._retire(part)
 			galaxy.simplify("galaxy")
+			_gas_profile(galaxy.visual, "spiral_radius", float(Art.manifest().galaxy.radius))
 
 func step(delta: float) -> void:
 	if _detail_tier != _world.current_tier:

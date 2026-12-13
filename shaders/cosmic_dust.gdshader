@@ -2,7 +2,6 @@ shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
 
 uniform sampler2D turbulence : filter_linear_mipmap, repeat_enable;
-uniform bool spiral = false;
 
 void fragment() {
 	// UV follows the flow. UV2 holds the local mix of warm dust and blue gas, and
@@ -24,7 +23,7 @@ void fragment() {
 	vec3 gas = color * (0.016 + 0.17 * dust * dust) + vec3(0.010, 0.013, 0.019) * wisps;
 	vec3 stars = vec3(1.0, 0.84, 0.61) * (0.045 * light + 0.33 * pow(light, 5.0));
 	// At stellar scale these strands recede behind the star-forming clouds.
-	float resolved = spiral ? 1.0 : smoothstep(0.0013, 0.009, fwidth(UV.x));
+	float resolved = smoothstep(0.0013, 0.009, fwidth(UV.x));
 	vec3 radiance = (gas + stars) * (0.27 * veil + 1.24 * spine) * UV2.y * mix(0.39, 1.0, resolved);
 	ALBEDO = OUTPUT_IS_SRGB ? sqrt(radiance) * 0.82 : radiance;
 	ALPHA = 1.0 - smoothstep(0.55, 1.0, abs(UV.y));
