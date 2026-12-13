@@ -15,15 +15,13 @@ through the Ogg's Godot loop_offset. The last moments before the loop end are
 crossfaded into the audio that really precedes that mark, so the first pass out
 of the intro and every later wrap reach the loop start through the same sound.
 
-MuseScore cannot load the SFZ upright bass, so each score's bass track is
-rendered by sfz_player from the same MIDI and mixed with MuseScore's render of
-the rest of the band. MuseScore sounds events a few milliseconds late, drifting
-across a piece, so a click at every bass note is rendered through MuseScore and
-the bass follows the fitted lateness.
+The sampled rhythm section follows a click rendered through MuseScore at every
+bass onset. Its actual clock drifts from MIDI time, especially in compound meter.
 """
 
 import argparse
 from array import array
+from collections import defaultdict
 import json
 import math
 from pathlib import Path
@@ -36,6 +34,7 @@ import mido
 import numpy as np
 import soundfile as sf
 
+import rhythm
 import sfz_player
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,8 +52,8 @@ UPRIGHT_BASS = ROOT / ".tooling/upright-bass/sfz/Larry Seyer Upright Acoustic Ba
 # The library keys its samples an octave above sounding pitch (key 40 sounds E1).
 UPRIGHT_TRANSPOSE = 12
 BASS_PROGRAM = 32
-# Bass stem loudness relative to the rest of the band, in LU.
-BASS_RELATIVE_LU = -7.0
+# Stem loudness in LU relative to the Muse Sounds ensemble.
+RELATIVE_LU = {"bass": -7, "piano": -5, "guitar": -6, "kit": -9}
 # Tames the uneven low notes that masked the kick and adds fingerboard definition.
 BASS_EQ = ("equalizer", "110", "1q", "-3", "equalizer", "1400", "1.2q", "+3")
 ATTACK_LEVEL = .2
@@ -66,7 +65,8 @@ LIMIT = 10 ** (-2 / 20)
 OGG_QUALITY = "4"
 SEAM_MS = 50
 CROSSFADE_MS = 60
-HOLD_MS = 10
+# Keep the whole seam window on the same take. Repeated bars have different attacks.
+HOLD_MS = SEAM_MS + 10
 # Ogg names are the ones src/game.gd MUSIC_TRACKS already loads.
 PIECES = {
     "particle_shuffle": ("sugar_water", "Dissolve", ("reverb", "35", "60", "70", "100", "12")),
@@ -197,23 +197,34 @@ def track_notes(track):
     return notes
 
 
-def split_bass(midi_path, name):
-    """Write the band without its bass track, and the bass alone; return the bass notes in seconds."""
-    midi = mido.MidiFile(midi_path)
+def score_clock(midi):
     tempos = [m.tempo for m in midi.tracks[0] if m.type == "set_tempo"]
     assert len(set(tempos)) == 1, ("one tempo per score", tempos)
+    seconds = lambda tick: mido.tick2second(tick, midi.ticks_per_beat, tempos[0])
+    meter = next(m for m in midi.tracks[0] if m.type == "time_signature")
+    # Both the 4/4 and 12/8 scores have four pulses per bar.
+    beat_ticks = midi.ticks_per_beat * meter.numerator // meter.denominator
+    return beat_ticks, seconds
+
+
+def split_band(midi_path, name, live):
+    midi = mido.MidiFile(midi_path)
     programs = [{m.program for m in track if m.type == "program_change"} for track in midi.tracks]
     [bass] = [i for i, found in enumerate(programs) if BASS_PROGRAM in found]
     band, alone = (mido.MidiFile(type=1, ticks_per_beat=midi.ticks_per_beat) for _ in range(2))
-    band.tracks.extend(t for i, t in enumerate(midi.tracks) if i != bass)
+    parts = defaultdict(list)
+    parts["bass"] = track_notes(midi.tracks[bass])
+    for i, track in enumerate(midi.tracks):
+        if i == bass:
+            continue
+        remaining = rhythm.split(track, track_notes(track), parts) if live and i else track
+        if remaining is not None:
+            band.tracks.append(remaining)
     alone.tracks.extend([midi.tracks[0], midi.tracks[bass]])
     paths = WORK / (name + "-band.midi"), WORK / (name + "-bass.midi")
     band.save(paths[0])
     alone.save(paths[1])
-    seconds = lambda tick: mido.tick2second(tick, midi.ticks_per_beat, tempos[0])
-    notes = [sfz_player.Note(seconds(begin), seconds(stop), pitch, velocity)
-             for begin, stop, pitch, velocity in track_notes(midi.tracks[bass])]
-    return *paths, notes
+    return *paths, parts, *score_clock(midi)
 
 
 def probe(bass_midi, name, sounds):
@@ -264,20 +275,30 @@ def click_onsets(level):
     return firsts / RATE
 
 
-def mix_bass(band_wav, notes, to_mscore, name):
-    """Add the SFZ upright bass on MuseScore's timeline, BASS_RELATIVE_LU below the band."""
-    band, _ = sf.read(band_wav, dtype="float32", always_2d=True)
-    player = sfz_player.Player(UPRIGHT_BASS, UPRIGHT_TRANSPOSE)
-    moved = [sfz_player.Note(to_mscore(n.start), to_mscore(n.stop), n.pitch, n.velocity) for n in notes]
-    bass = player.render(moved, len(band))
-    dry, bass_wav = WORK / (name + "-upright-dry.wav"), WORK / (name + "-upright.wav")
-    sf.write(dry, bass, RATE, subtype="FLOAT")
-    run("sox", str(dry), "-e", "floating-point", "-b", "32", str(bass_wav), *BASS_EQ)
-    bass, _ = sf.read(bass_wav, dtype="float32", always_2d=True)
-    gain_db = loudness(band_wav)[0] + BASS_RELATIVE_LU - loudness(bass_wav)[0]
+def mix_band(band_wav, performance, name):
+    band, rate = sf.read(band_wav, dtype="float32", always_2d=True)
+    assert rate == RATE
+    reference = loudness(band_wav)[0]
+    gains = {}
+    for instrument, notes in performance.items():
+        path = WORK / f"{name}-{instrument}.wav"
+        if instrument == "bass":
+            player = sfz_player.Player(UPRIGHT_BASS, UPRIGHT_TRANSPOSE)
+            dry = WORK / (name + "-upright-dry.wav")
+            sf.write(dry, player.render(notes, len(band)), RATE, subtype="FLOAT")
+            run("sox", str(dry), "-e", "floating-point", "-b", "32", str(path), *BASS_EQ)
+        else:
+            rhythm.render(instrument, notes, path)
+        stem, rate = sf.read(path, dtype="float32", always_2d=True)
+        level = loudness(path)[0]
+        assert rate == RATE and math.isfinite(level), (path, rate, level)
+        gain = reference + RELATIVE_LU[instrument] - level
+        gains[instrument] = round(gain, 2)
+        frames = min(len(band), len(stem))
+        band[:frames] += stem[:frames] * 10 ** (gain / 20)
     mixed = WORK / (name + "-render.wav")
-    sf.write(mixed, band + bass * 10 ** (gain_db / 20), RATE, subtype="FLOAT")
-    return mixed, round(gain_db, 2)
+    sf.write(mixed, band, RATE, subtype="FLOAT")
+    return mixed, gains
 
 
 def loudness(path):
@@ -401,17 +422,17 @@ def seam_images(ogg, start, name):
 def build(slug, sounds, output):
     name, title, reverb = PIECES[slug]
     midi, pages = engrave(name)
-    band_midi, bass_midi, notes = split_bass(midi, name)
+    band_midi, bass_midi, parts, beat_ticks, seconds = split_band(midi, name, SOUNDS[sounds][1])
     band = WORK / (name + "-band.wav")
     sound_parts = render(band_midi, band, sounds, RETARGET, OVERRIDES)
     to_mscore, lateness = probe(bass_midi, name, sounds)
     start, end = (round(to_mscore(seconds) * RATE) for seconds in timeline(midi))
-    rendered, bass_gain = mix_bass(band, notes, to_mscore, name)
+    clock = lambda tick: to_mscore(seconds(tick))
+    performance = {k: list(rhythm.phrase(k, notes, name, beat_ticks, clock)) for k, notes in parts.items()}
+    rendered, gains = mix_band(band, performance, name)
     mastered = master(rendered, start, end, reverb, name)
-    ogg = output / (slug + ".ogg")
+    ogg = WORK / (slug + ".ogg")
     end = cut_loop(mastered, start, end, name, ogg)
-    if output == OUTPUT:
-        set_loop_offset(ogg, start)
     final_lufs, final_peak = loudness(ogg)
     seam = seam_report(ogg, mastered, start, end)
     seam_images(ogg, start, name)
@@ -420,11 +441,16 @@ def build(slug, sounds, output):
     assert seam["seam_residual_5ms_db"] < seam["interior_residual_5ms_db"] + 3, seam
     assert seam["loop_step"] < seam["adjacent_step_p99"], seam
     assert final_peak <= -1, (slug, "true peak", final_peak)
+    if output != WORK:
+        ogg = ogg.replace(output / ogg.name)
+    if output == OUTPUT:
+        set_loop_offset(ogg, start)
     report = {"title": title, "sounds": SOUNDS[sounds][0], "ogg": str(ogg.relative_to(ROOT)),
               "source": str((SOURCE / (name + ".ly")).relative_to(ROOT)),
               "score_pages": [str(page.relative_to(ROOT)) for page in pages],
               "duration_seconds": end / RATE, "integrated_lufs": final_lufs, "true_peak_dbfs": final_peak,
-              "ogg_bytes": ogg.stat().st_size, **seam, "mscore_lateness_ms": lateness, "sounds_by_part": sound_parts, "bass_gain_db": bass_gain}
+              "ogg_bytes": ogg.stat().st_size, **seam, "mscore_lateness_ms": lateness, "sounds_by_part": sound_parts,
+              "sample_banks": {k: rhythm.BANKS[k] for k in parts if k != "bass"}, "stem_gain_db": gains}
     (WORK / (name + "-report.json")).write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps({slug: report}), flush=True)
     return report

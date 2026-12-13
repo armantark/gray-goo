@@ -1,0 +1,30 @@
+Gray Goo · Music credits
+
+Dissolve, Low Tide Glimmer, Coping Stones and Filament
+Original scores by Claude Opus 5.5. Performance and mix pass by GPT-6.3 Astra.
+
+Salamander Grand Piano by Alexander Holm, FreePats SF2 edition by Roberto.
+https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html
+Creative Commons Attribution 3.0
+https://creativecommons.org/licenses/by/3.0/
+
+MuldjordKit by Lars Muldjord, stereo SF2 edition by Roberto for FreePats.
+https://freepats.zenvoid.org/Percussion/acoustic-drum-kit.html
+Creative Commons Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+Spanish classical guitar by Roberto for FreePats.
+https://freepats.zenvoid.org/Guitar/acoustic-guitar.html
+CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Larry Seyer Upright Acoustic Bass by Larry Seyer, Pianobook SFZ edition.
+https://www.pianobook.co.uk/packs/larry-seyer-upright-acoustic-bass/
+https://www.pianobook.co.uk/terms-conditions/
+
+Muse Sounds by Muse Group, rendered with MuseScore Studio.
+https://www.musehub.com/learn/musesounds-for-video-game-music
+
+The game uses these instruments in mixed recordings. The performances use
+custom note timing, dynamics, level adjustments, reverb and loop crossfades.
+The sample libraries are not included.
