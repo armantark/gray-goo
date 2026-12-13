@@ -315,12 +315,24 @@ var _detail_tier := 0
 var _deck_texture: Texture2D
 
 func definition() -> Dictionary:
+	var concrete := ShaderMaterial.new()
+	concrete.shader = preload("res://shaders/skate_concrete.gdshader")
+	concrete.set_shader_parameter("aggregate", preload("res://assets/models/ground_concrete.png"))
+	concrete.set_shader_parameter("center", BOWL)
+	concrete.set_shader_parameter("stretch", STRETCH)
+	concrete.set_shader_parameter("radii", Vector2(FLOOR_RADIUS, COPING_RADIUS))
+	var wear := FastNoiseLite.new()
+	wear.frequency = 0.06
+	var pattern := wear.get_seamless_image(256, 256)
+	pattern.generate_mipmaps()
+	concrete.set_shader_parameter("wear", ImageTexture.create_from_image(pattern))
 	return {"title": "Skatepark Bowl", "meters_per_unit": 0.25,
+		"tilt_degrees": 58.0,
 		"initial_radius": 0.55, "goal_radius": 4.3,
 		"start_position": Vector3(7.5, 0.0, -4.0), "field": Rect2(-45, -44, 94, 92),
 		"accent": Color("ffaf68"), "background_color": Color("9db8c7"),
 		"key_color": Color("fff0d0"), "fill_color": Color("98dcff"),
-		"ground_color": Color("a4b6b7"), "ground_texture": "res://assets/models/ground_concrete.png",
+		"ground_color": Color("a4b6b7"), "ground_material": concrete,
 		"tiers": ["Litter in the gutter", "Boards and gear", "Skaters and furniture", "Rails and pipes", "The park"],
 		"jumps": [{"radius": 0.55, "view_size": 16.0}, {"radius": 0.85, "view_size": 21.0},
 			{"radius": 1.4, "view_size": 30.0}, {"radius": 2.3, "view_size": 41.0},
@@ -383,27 +395,21 @@ func _build_bowl() -> void:
 	_bowl = Node3D.new()
 	_bowl.name = "The concrete bowl and its low gutter"
 	_world.add_child(_bowl)
-	# The dark gutter line where the floor meets the walls, and the pale steel coping on the rim.
-	for ring in [[8.6, Color("657a82")], [COPING_RADIUS, Color("d4eee7")]]:
-		var strip := SurfaceTool.new()
-		strip.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for index in range(96):
-			var a := _ring_point(ring[0], index * TAU / 96.0)
-			var b := _ring_point(ring[0], (index + 1) * TAU / 96.0)
-			var side := (b - a).cross(Vector3.UP).normalized() * 0.12
-			for point in [a - side, b + side, a + side, a - side, b - side, b + side]:
-				strip.set_normal(Vector3.UP)
-				strip.set_uv(Vector2(point.x, point.z) * 0.2)
-				strip.add_vertex(point)
-		var mesh := MeshInstance3D.new()
-		mesh.mesh = strip.commit()
-		mesh.material_override = _concrete_material(ring[1])
-		_bowl.add_child(mesh)
-
-func _ring_point(radius: float, angle: float) -> Vector3:
-	var point := Vector3(BOWL.x + cos(angle) * radius * STRETCH, 0.0, BOWL.y + sin(angle) * radius)
-	point.y = ground_height(point) + 0.035
-	return point
+	# Bury half the tube in the deck so the lip catches the sun from any view of the bowl.
+	var tube := TorusMesh.new()
+	tube.inner_radius = COPING_RADIUS - 0.14
+	tube.outer_radius = COPING_RADIUS + 0.14
+	tube.rings = 192
+	tube.ring_segments = 12
+	var steel := _concrete_material(Color("d9eeff"))
+	steel.metallic = 0.38
+	steel.roughness = 0.29
+	var lip := MeshInstance3D.new()
+	lip.mesh = tube
+	lip.material_override = steel
+	lip.position = Vector3(BOWL.x, 0.0, BOWL.y)
+	lip.scale.x = STRETCH
+	_bowl.add_child(lip)
 
 # A board is a deck on two trucks with two wheels each. It draws nothing of its own, so it goes
 # with its last deck, truck, or wheel.
