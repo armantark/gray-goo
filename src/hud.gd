@@ -2,6 +2,7 @@ class_name GameHUD
 extends CanvasLayer
 
 signal scene_requested(index: int, tier: int)
+signal tour_requested
 signal pause_requested(paused: bool)
 signal music_changed(enabled: bool)
 
@@ -20,6 +21,8 @@ var gauge: SizeGauge
 var ladder: HBoxContainer
 var completion: PanelContainer
 var menu: ColorRect
+var tour_cover: ColorRect
+var tour_caption: Label
 var _slides: Array[Dictionary] = []
 var _tabs: Array[Button] = []
 var _start_tier := 0
@@ -125,10 +128,30 @@ func _ready() -> void:
 	hint_label = _label(hint, "WASD / arrows  ·  Hold left mouse to steer  ·  Right-drag to rotate  ·  Scroll to zoom  ·  H to hide HUD", 19)
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_label.add_theme_color_override("font_color", PAPER)
+	_build_tour_caption()
 	_build_completion()
 	_build_menu()
 	_build_last_meal()
 	_build_jump_card()
+
+func _build_tour_caption() -> void:
+	tour_cover = ColorRect.new()
+	tour_cover.color = Color("08161d")
+	tour_cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tour_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(tour_cover)
+	var holder := CenterContainer.new()
+	holder.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	holder.offset_top = -110
+	holder.offset_bottom = -30
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tour_cover.add_child(holder)
+	var caption := PanelContainer.new()
+	caption.add_theme_stylebox_override("panel", _style(Color(INK, 0.81), 18))
+	holder.add_child(caption)
+	tour_caption = _label(caption, "", 30)
+	tour_caption.add_theme_color_override("font_color", PAPER)
+	tour_cover.hide()
 
 func _build_slide_label() -> void:
 	var card := _panel(_root)
@@ -414,8 +437,12 @@ func _build_menu() -> void:
 		if save_error != OK:
 			push_error("Could not save movement settings: %s" % error_string(save_error)))
 	_build_music_control(controls)
+	var tour := _button(controls, "Play tour")
+	tour.tooltip_text = "Start a new run through all four scenes."
+	tour.custom_minimum_size = Vector2(192, 64)
+	tour.pressed.connect(tour_requested.emit)
 	var resume := _button(controls, "Resume")
-	resume.custom_minimum_size = Vector2(286, 64)
+	resume.custom_minimum_size = Vector2(200, 64)
 	resume.add_theme_font_size_override("font_size", 26)
 	resume.pressed.connect(toggle_menu)
 	menu.hide()
@@ -470,6 +497,7 @@ func update_game(radius: float, initial: float, goal: float, tier: int, camera: 
 		_tier = tier
 		tier_label.text = "Tier %d of %d · %s" % [tier + 1, _rungs.size(), _config.tiers[tier]]
 		_paint_ladder()
+		tour_caption.text = "%s   ·   %s   ·   Move to take over" % [_config.title, _config.tiers[tier]]
 	gauge.fraction = clampf(log(radius / initial) / log(goal / initial), 0.0, 1.0)
 	gauge.reading = format_size(radius * 2.0 * meters_per_unit)
 	gauge.goal = "goal " + format_size(goal * 2.0 * meters_per_unit)

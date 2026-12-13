@@ -1,5 +1,6 @@
 extends Node3D
 
+const Tour := preload("res://src/tour.gd")
 const MUSIC_TRACKS := [
 	"res://assets/audio/particle_shuffle.ogg",
 	"res://assets/audio/tidepool_bossa.ogg",
@@ -20,6 +21,7 @@ var rig: GooCamera
 var hud: GameHUD
 var _volume := 0.0
 var _level := 0
+var _tour: Tour
 var _won := false
 var _tier := 0
 # Real seconds into a slow moment, or -1. The time scale starts at _slow_scale and eases back to 1.
@@ -43,6 +45,7 @@ func _ready() -> void:
 	hud = GameHUD.new()
 	add_child(hud)
 	hud.scene_requested.connect(start_level)
+	hud.tour_requested.connect(start_tour)
 	hud.pause_requested.connect(_set_paused)
 	_bite_sound = AudioStreamPlayer.new()
 	_bite_sound.stream = load("res://assets/audio/bite.wav")
@@ -83,7 +86,6 @@ func start_level(index: int, tier: int = 0) -> void:
 	_slow_clock = -1.0
 	_bite_sound.stop()
 	_win_sound.stop()
-	_music.stop()
 	if is_instance_valid(rig):
 		rig.free()
 	if is_instance_valid(goo):
@@ -106,11 +108,33 @@ func start_level(index: int, tier: int = 0) -> void:
 	rig.configure(world.field, world.config.jumps[tier].view_size, goo, world.get_ground_height,
 		world.config.get("tilt_degrees", 70.0))
 	hud.configure(index, world.config)
+	if _tour == null:
+		_play_track(index)
+	print("LEVEL_READY ", index, " ", world.config.title)
+
+func _play_track(index: int) -> void:
+	_music.stop()
 	_music.stream = load(MUSIC_TRACKS[index])
 	_music.stream.loop = true
 	_music.play()
 	_music.stream_paused = not hud.music_enabled
-	print("LEVEL_READY ", index, " ", world.config.title)
+
+func start_tour() -> void:
+	_tour = Tour.new()
+	_play_track(Tour.SHOTS[0].level)
+	hud.tour_cover.show()
+	_tour.advance(self, 0.0)
+
+func _take_over() -> void:
+	_tour = null
+	hud.tour_cover.hide()
+	hud.clean_view = false
+	if _level != Tour.SHOTS[0].level:
+		_play_track(_level)
+
+func _input(event: InputEvent) -> void:
+	if _tour != null and (event is InputEventKey or event is InputEventMouseButton) and event.is_pressed():
+		_take_over()
 
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(world):
@@ -119,7 +143,13 @@ func _physics_process(delta: float) -> void:
 	world.player_position = goo.global_position
 	_signal_newly_edible()
 	# Speed is a constant number of body lengths per second, so a speck and a giant feel the same.
-	goo.set_drive(rig.movement_direction(), BODY_LENGTHS_PER_SECOND * goo.radius * 2.0 * hud.movement_speed)
+	var drive := rig.movement_direction()
+	if _tour != null:
+		if drive.is_zero_approx():
+			drive = _tour.steer(world, goo, delta)
+		else:
+			_take_over()
+	goo.set_drive(drive, BODY_LENGTHS_PER_SECOND * goo.radius * 2.0 * (hud.movement_speed if _tour == null else 1.0))
 	_consume_foods()
 	_consume_pools(delta)
 	_update_scale()
@@ -248,6 +278,8 @@ func _process(delta: float) -> void:
 		if _last_frame_usec > 0:
 			_frame_times.append((now - _last_frame_usec) / 1000000.0)
 		_last_frame_usec = now
+	if _tour != null and not _tour.advance(self, delta):
+		_take_over()
 	_advance_slow_moment(delta)
 	var target := world.nearest_edible(goo.global_position, goo.radius)
 	rig.close_up = hud.clean_view
