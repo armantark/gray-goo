@@ -21,7 +21,11 @@ var _dirty := false
 var _upload_time := 0.0
 var _resolution := 64
 var _mask_texture: ImageTexture
-var _basin_heights := PackedFloat32Array()
+# Water only recedes. Keep wet columns in order for steering, and cells in height order
+# for the waterline. A bite or a falling tide can retire each cell just once.
+var _wet_rows: Array[PackedInt32Array] = []
+var _shore: Array[Vector2] = []
+var _deepest := 0
 var _initial_surface := 0.0
 var _initial_volume := 0.0
 var _basin_bottom := 0.0
@@ -39,33 +43,53 @@ func set_basin(height_at: Callable, bed: ShaderMaterial) -> void:
 	_initial_surface = global_position.y
 	_initial_volume = remaining_volume
 	_basin_bottom = _initial_surface
-	_basin_heights.resize(_fill.size())
+	var weight := 0.0
 	for z in range(_resolution + 1):
 		for x in range(_resolution + 1):
 			var index := _index(x, z)
 			var height: float = height_at.call(global_position + _point(x, z))
-			_basin_heights[index] = height
 			_fill[index] *= maxf(0.0, _initial_surface - height)
 			_basin_bottom = minf(_basin_bottom, height)
+			if _fill[index] <= EDGE:
+				_fill[index] = 0.0
+				continue
+			_shore.append(Vector2(height, index))
+			weight += _fill[index]
+	_shore.sort()
+	_unit_volume = remaining_volume / weight
+	_index_water()
 	_lower_surface()
 	_dirty = true
 
+func _index_water() -> void:
+	_wet_rows.clear()
+	for z in _resolution + 1:
+		var row := PackedInt32Array()
+		for x in _resolution + 1:
+			if _fill[_index(x, z)] > EDGE:
+				row.append(x)
+		_wet_rows.append(row)
+
+func _dry(x: int, z: int) -> void:
+	var row := _wet_rows[z]
+	row.remove_at(row.bsearch(x))
+
 func _lower_surface() -> void:
-	# Mopping leaves float residue once every cell is dry; below this the pool is empty, as in is_edible.
-	if _basin_heights.is_empty() or remaining_volume <= 0.00001:
+	if _shore.is_empty() or remaining_volume <= 0.00001:
 		return
-	var lowest_wet := _initial_surface
-	for index in _fill.size():
-		if _fill[index] > EDGE:
-			lowest_wet = minf(lowest_wet, _basin_heights[index])
+	while _fill[int(_shore[_deepest].y)] <= EDGE:
+		_deepest += 1
+	var lowest_wet := _shore[_deepest].x
 	global_position.y = maxf(lowest_wet + 0.02, lerpf(_basin_bottom, _initial_surface, remaining_volume / _initial_volume))
 	_bed.set_shader_parameter("waterline", global_position.y)
-	var weight := 0.0
-	for index in _fill.size():
-		if _basin_heights[index] >= global_position.y - 0.01 or _fill[index] <= EDGE:
+	var weight := remaining_volume / _unit_volume
+	while _shore.back().x >= global_position.y - 0.01:
+		var index := int(_shore.pop_back().y)
+		if _fill[index] > EDGE:
+			weight -= _fill[index]
 			_fill[index] = 0.0
-		weight += _fill[index]
-	# A receding shore redistributes the remaining water; only contact grants growth.
+			_dry(index % (_resolution + 1), floori(float(index) / (_resolution + 1)))
+	# A receding shore redistributes the remaining water. Only contact grants growth.
 	assert(weight > 0.0, "Basin must retain a wet cell while water remains")
 	_unit_volume = remaining_volume / weight
 
@@ -94,6 +118,7 @@ func configure(at: Vector3, extent: Vector2, color: Color, volume: float,
 			weight += amount
 	_unit_volume = volume / weight
 	remaining_volume = volume
+	_index_water()
 	_surface = MeshInstance3D.new()
 	add_child(_surface)
 	var material := ShaderMaterial.new()
@@ -157,10 +182,15 @@ func consume_at(point: Vector3, goo_radius: float, delta: float) -> float:
 			if distance >= contact_radius:
 				continue
 			var index := _index(x, z)
-			var bite := minf(_fill[index], delta * 3.0 * (1.0 - distance / contact_radius))
-			if _fill[index] - bite <= EDGE:
-				bite = _fill[index]
-			_fill[index] -= bite
+			var before := _fill[index]
+			if before == 0.0:
+				continue
+			_fill[index] = before - delta * 3.0 * (1.0 - distance / contact_radius)
+			if _fill[index] <= EDGE:
+				_fill[index] = 0.0
+				_dry(x, z)
+			# Credit exactly the change stored in the 32-bit mask, including rounding.
+			var bite := before - _fill[index]
 			removed += bite * _unit_volume
 			contact_sum += _point(x, z) * bite * _unit_volume
 	if removed > 0.0:
@@ -194,40 +224,27 @@ func touches(point: Vector3, goo_radius: float) -> bool:
 func closest_point(point: Vector3) -> Vector3:
 	if remaining_volume <= 0.0:
 		return Vector3(INF, INF, INF)
-	var best := Vector3(INF, INF, INF)
-	var best_distance := INF
 	var local := point - global_position
-	var cell := Vector2i(
-		clampi(roundi((local.x + _extent.x) / _step.x), 0, _resolution),
-		clampi(roundi((local.z + _extent.y) / _step.y), 0, _resolution))
-	# Search out from contact; ordinary bites need only a few neighboring cells.
-	for ring in range(_resolution + 1):
-		var left := maxi(0, cell.x - ring)
-		var right := mini(_resolution, cell.x + ring)
-		var top := maxi(0, cell.y - ring)
-		var bottom := mini(_resolution, cell.y + ring)
-		for z in range(top, bottom + 1):
-			var columns = range(left, right + 1) if z == top or z == bottom else [left, right]
-			for x in columns:
-				if _fill[_index(x, z)] <= EDGE:
-					continue
-				var candidate := _point(x, z)
-				var distance := Vector2(candidate.x - local.x, candidate.z - local.z).length_squared()
-				if distance < best_distance:
-					best_distance = distance
-					best = candidate + global_position
-		var unsearched := [
-			Rect2(-_extent, Vector2(left * _step.x, _extent.y * 2.0)),
-			Rect2(Vector2(-_extent.x + right * _step.x, -_extent.y), Vector2((_resolution - right) * _step.x, _extent.y * 2.0)),
-			Rect2(-_extent, Vector2(_extent.x * 2.0, top * _step.y)),
-			Rect2(Vector2(-_extent.x, -_extent.y + bottom * _step.y), Vector2(_extent.x * 2.0, (_resolution - bottom) * _step.y))]
-		var unsearched_distance := INF
-		var local_point := Vector2(local.x, local.z)
-		for region in unsearched:
-			if region.has_area():
-				unsearched_distance = minf(unsearched_distance, local_point.distance_squared_to(local_point.clamp(region.position, region.end)))
-		if best_distance <= unsearched_distance:
-			break
+	var column := (local.x + _extent.x) / _step.x
+	var x := clampi(roundi(column), 0, _resolution)
+	var z := clampi(roundi((local.z + _extent.y) / _step.y), 0, _resolution)
+	if _fill[_index(x, z)] > EDGE:
+		return _point(x, z) + global_position
+	var best := Vector3.INF
+	var best_distance := INF
+	# Only the wet neighbors to either side of this column can be closest in each row.
+	for row_index in _wet_rows.size():
+		var row := _wet_rows[row_index]
+		var dz := row_index * _step.y - _extent.y - local.z
+		if row.is_empty() or dz * dz > best_distance:
+			continue
+		var right := row.bsearch(ceili(column))
+		for i in range(maxi(right - 1, 0), mini(right + 1, row.size())):
+			var candidate := _point(row[i], row_index)
+			var distance := Vector2(candidate.x - local.x, candidate.z - local.z).length_squared()
+			if distance < best_distance:
+				best_distance = distance
+				best = candidate + global_position
 	return best
 
 func _process(delta: float) -> void:
