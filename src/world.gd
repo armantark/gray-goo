@@ -10,6 +10,7 @@ var field := Rect2(-50.0, -50.0, 100.0, 100.0)
 var foods: Array[Food] = []
 var pools: Array[LocalPool] = []
 var player_radius := 0.5
+var player_position := Vector3.INF
 var _level := 0
 var current_tier := 0
 var _detail_tier := 0

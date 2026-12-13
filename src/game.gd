@@ -116,6 +116,7 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(world):
 		return
 	world.player_radius = goo.radius
+	world.player_position = goo.global_position
 	_signal_newly_edible()
 	# Speed is a constant number of body lengths per second, so a speck and a giant feel the same.
 	goo.set_drive(rig.movement_direction(), BODY_LENGTHS_PER_SECOND * goo.radius * 2.0 * hud.movement_speed)

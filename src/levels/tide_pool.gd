@@ -5,6 +5,7 @@ extends RefCounted
 # the spill, and the current they drive carries plankton across the open floor and around the
 # reef. Pool animals keep to the rocks and sand of the south half; the rim is a cliff of big
 # boulders behind the deep end and a low, broken wall on the beach side.
+const Oyster = preload("res://src/levels/oyster.gd")
 const BASIN := Vector2(58.5, 51.0)
 const REEF := Vector2(6.0, -26.0)
 # Angle of the spill in the basin's ellipse coordinates, where the rim dips.
@@ -38,6 +39,13 @@ const PLACED := [
 	["coral_bush", Vector2(-4.0, -38.0), 95, 1.9],
 	["coral_spray", Vector2(-39.0, -6.0), 330, 1.7],
 	["coral_bush", Vector2(-35.0, 2.5), 60, 2.0],
+	# Pearl oysters take hold on the edge of the reef, along the current and by the nursery.
+	["oyster", Vector2(-4.8, -17.9), 45, 1.03],
+	["oyster", Vector2(2.6, -19.4), -64, 1.17],
+	["oyster", Vector2(13.4, -22.6), 16, 1.12],
+	["oyster", Vector2(20.4, -7.8), -20, 1.02],
+	["oyster", Vector2(30.9, 6.4), 190, 1.15],
+	["oyster", Vector2(-23.6, 8.2), 70, 1.08],
 	# Snails graze a trail along the west waterline and the algae at the colony's edge.
 	["snail", Vector2(-47.0, -12.0), 95, 1.0],
 	["snail", Vector2(-48.5, -4.0), 80, 1.1],
@@ -113,6 +121,13 @@ const PLACED := [
 	["periwinkle", Vector2(12.3, -8.4), 265, 0.58],
 	["periwinkle", Vector2(-30.9, -4.3), 20, 0.66],
 	["periwinkle", Vector2(-3.9, -33.9), 200, 0.6],
+	# A line of grazers along the current between the nursery and the spill.
+	["periwinkle", Vector2(-24.9, 4.1), 20, 0.57],
+	["periwinkle", Vector2(-14.2, 1.2), 110, 0.47],
+	["periwinkle", Vector2(-5.0, 0.1), 165, 0.48],
+	["periwinkle", Vector2(4.0, 2.2), 80, 0.5],
+	["periwinkle", Vector2(18.9, 4.9), 310, 0.54],
+	["periwinkle", Vector2(24.5, 7.8), 55, 0.53],
 	# Empty shells the waves carried over the spill, strewn across the south sand.
 	["seashell", Vector2(14.1, 30.9), 70, 1.3],
 	["seashell", Vector2(5.8, 26.4), 190, 1.15],
@@ -180,7 +195,7 @@ const PLACED := [
 	# are wider than the goo that still cannot eat them: a narrow gap or an overlap is a trap.
 	["anemone", Vector2(19.0, 28.0), 0, 1.5],
 	["anemone", Vector2(25.5, 23.0), 60, 1.4],
-	["anemone", Vector2(31.5, 20.5), 80, 1.6],
+	["anemone", Vector2(35.6, 22.6), 80, 1.6],
 	["anemone", Vector2(-40.0, -16.5), 10, 1.6],
 	# The rim: an unbroken cliff of big boulders behind the deep end, a pair and a single on
 	# each side wall, two big ones flanking the spill, and two low ones on the beach side.
@@ -247,6 +262,7 @@ var _rim: Node3D
 var _beach: Node3D
 var _water: LocalPool
 var _shelter: Food
+var _oysters: Array[Oyster] = []
 var _animals: Array[Dictionary] = []
 var _anemones: Array[Dictionary] = []
 var _time := 0.0
@@ -304,6 +320,9 @@ func build(world: GameWorld) -> void:
 		"coral_head": _head(HEAD),
 		"coral_bush": _head(BUSH),
 		"coral_spray": _head(SPRAY),
+		"oyster": {"label": "Pearl oyster", "tier": 1, "density": 0.022, "whole": _rim,
+			"reason": "Oysters grow on rock in the path of the current.",
+			"build": func(shell: Food): _oysters.append(Oyster.new(world, shell))},
 		"snail": {"model": "snail", "label": "Snail", "tier": 1, "density": 0.045, "whole": _rim,
 			"reason": "The snail grazes algae on the pool's rock.", "build": _creep.bind(0.05, 0.6)},
 		"periwinkle": {"model": "periwinkle", "label": "Periwinkle", "tier": 0, "density": 0.06, "whole": _rim, "fit": 1.14,
@@ -529,6 +548,8 @@ func _sand_material(color: Color) -> StandardMaterial3D:
 
 func step(delta: float) -> void:
 	_time += delta
+	for oyster in _oysters:
+		oyster.step(_world, delta)
 	for item in _animals:
 		_step_animal(item)
 	for anemone in _anemones:
