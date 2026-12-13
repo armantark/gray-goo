@@ -516,6 +516,11 @@ func _build_spawns() -> void:
 			"whole": _bowl, "reason": "Wind off the street blows litter through the north fence."},
 		"from": NORTH_FENCE, "sizes": Vector2(0.16, 0.24),
 		"tiers": Vector2i(0, 1), "rate": 0.4, "limit": 4, "lifetime": 35.0, "move": _roll.bind(0.5, 0.6)})
+	# Caps dropped at the benches blow down the west deck toward the street course.
+	_world.spawn({"kind": {"model": "bottle_cap", "label": "Blown bottle cap", "tier": 0, "density": 0.5,
+			"whole": _bowl, "reason": "The wind carries caps from the spectator benches down to the south plaza."},
+		"from": WEST_DECK, "sizes": Vector2(0.16, 0.24),
+		"tiers": Vector2i(0, 1), "rate": 0.38, "limit": 4, "lifetime": 32.0, "move": _roll.bind(0.55, 0.72)})
 	_runaways = {"kind": {"model": "skateboard", "label": "Runaway skateboard", "tier": 1, "density": 0.1,
 			"whole": _bowl, "reason": "A skater bails on the deck beside the vert pipe, and the board rolls away into the bowl."},
 		"from": WEST_DECK, "sizes": Vector2(0.8, 1.05), "tiers": Vector2i(1, 3),

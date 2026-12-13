@@ -63,6 +63,7 @@ const PLACED := [
 	["snail", Vector2(33.9, -9.6), 130, 1.1],
 	["snail", Vector2(-8.2, 21.6), 255, 1.3],
 	["snail", Vector2(21.8, -1.1), 340, 1.2],
+	["snail", Vector2(15.0, 7.3), 30, 0.92],
 	["snail", Vector2(-47.3, 15.9), 85, 1.35],
 	["snail", Vector2(19.6, -31.8), 195, 1.25],
 	["snail", Vector2(3.9, 17.3), 160, 1.3],
@@ -393,8 +394,8 @@ func _add_branch(head: Food, at: Vector2, size: float, turn: float) -> void:
 	var branch := _world._add_food("coral_branch", at, size, 0.004 * size * size * size, "Living coral branch", false, 1, head)
 	branch.rotation.y = turn
 	# Low-growing branches put their actual tips inside the starting goo's reach.
-	branch.visual.scale.y = 0.42
-	branch.height *= 0.42
+	branch.visual.scale.y *= 0.30
+	branch.height *= 0.30
 	for child in branch.get_children():
 		if child is CollisionShape3D:
 			child.shape.height = branch.height * 0.72
@@ -402,8 +403,9 @@ func _add_branch(head: Food, at: Vector2, size: float, turn: float) -> void:
 	branch.part_consumed.connect(_branch_changed.bind(branch))
 	# Polyps tip only the outer half of a branch: one on an inner tip sits between branches, where
 	# the goo wedges before it can eat them.
-	for tip in [Vector3(0.47, 0.57, 0.01), Vector3(0.64, 0.45, -0.04)]:
-		var polyp := _world._add_food("polyp", Vector2(tip.x, tip.z) * size / 0.9, 0.15, 0.0003, "Living polyp", false, 0, branch, tip.y * size / 0.72)
+	for site in [Vector3(0.99, 2.81, 0.02), Vector3(1.35, 2.23, -0.08)]:
+		var tip: Vector3 = site * branch.visual.scale
+		var polyp := _world._add_food("polyp", Vector2(tip.x, tip.z), 0.15, 0.0003, "Living polyp", false, 0, branch, tip.y)
 		polyp.rotation.y = 0.0
 
 func _branch_changed(_part: Food, branch: Food) -> void:

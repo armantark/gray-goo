@@ -36,3 +36,4 @@
 - 2026-12-12 16:50 PST builds/reef/starts-metal.log recorded `ERROR: Menu failed to launch level 2 tier 1` at `res://scripts/play_starts.gd:42`. Immediate exit reported `WARNING: 6 ObjectDB instances were leaked at exit (run with `--verbose` for details).` and `ERROR: 3 resources still in use at exit (run with --verbose for details).`
 - 2026-12-12 16:51 PST Slicing route data with macOS sed gave `sed: 1: "9~4p": invalid command code ~`. `ls: memory-bank/papercuts-fixed.md: No such file or directory` when checking the archive path.
 - 2026-12-12 16:51 PST The first repeatable test in builds/reef/seeded.log won every level but measured longest meal gaps of 4.5 s, 6.4 s, 5.0 s and 4.4 s.
+- 2026-12-12 16:55 PST builds/reef/paths measured remaining gaps above 4 s in Sugar Water (4.2 s and 4.167 s) and Coral Colony Tide Pool (4.283 s).

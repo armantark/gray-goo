@@ -18,7 +18,7 @@ const LOCAL := Vector2(-45.0, 15.0)
 # Stretches of filament where small spawns set out: the long filament through the Local group, the
 # spur from the west cluster to the north one, and the two filaments east from the great node.
 const FEEDERS := [[Vector2(-80, 29), Vector2(14, -8)], [Vector2(-95, 35), Vector2(-72, -52)],
-	[Vector2(40, -20), Vector2(128, -42)], [Vector2(40, -20), Vector2(84, 42)]]
+	[Vector2(-72, -52), NORTH], [Vector2(40, -20), Vector2(128, -42)], [Vector2(40, -20), Vector2(84, 42)]]
 # The home galaxy's center: the Local group's first entry, which is not turned.
 const HOME := LOCAL + Vector2(-0.43, 0.09) * 7.0
 

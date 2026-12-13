@@ -699,8 +699,8 @@ func _collapse_nucleon(part: Food, nucleon: Food) -> void:
 		if is_instance_valid(sibling) and sibling.active:
 			sibling.position *= 0.42
 
-# Ten spawn points keep the goo fed between placed meals. Every mover starts outside the view and
-# drifts in: the shower's particles stream back across the vertex, fused nuclei leave two track
+# Spawn points keep the goo fed between placed meals. Every mover starts outside the view and
+# drifts in: the shower's particles stream back across the vertex, fused nuclei leave three track
 # ends, atoms and water diffuse in from the rim.
 func _build_spawns() -> void:
 	var shower := "Particles from the gamma ray's shower stream back across the drop."
@@ -714,8 +714,10 @@ func _build_spawns() -> void:
 		Vector2i(0, 1), 0.5, 7, 45.0, _cross.bind(0.8))
 	_world_spawn("neutron", "Free neutron", 1, shower, [Vector2(-13.0, 29.0), Vector2(-9.0, 45.0)], Vector2(0.18, 0.18),
 		Vector2i(0, 0), 0.35, 5, 45.0, _cross.bind(0.7))
+	_world_spawn("pion", "Pion", 1, shower, [Vector2(-55.0, 41.0), SOUTH_TIP], Vector2(0.22, 0.32),
+		Vector2i(1, 2), 0.46, 6, 38.0, _cross.bind(1.1))
 	var fusing := "Nucleons fuse into nuclei at the ends of the shower's tracks and drift on."
-	for tip in [NORTH_TIP, WEST_TIP]:
+	for tip in [NORTH_TIP, WEST_TIP, SOUTH_TIP]:
 		_world_spawn("", "Nucleus", 2, fusing, [tip], Vector2(0.45, 0.55), Vector2i(1, 2), 0.2, 4, 60.0, _drift_on, _bound_nucleus)
 	var condensing := "Atoms condensed in the shower drift in across the drop."
 	_world_spawn("", "Hydrogen atom", 3, condensing, WEST_RIM, Vector2(0.8, 0.9), Vector2i(2, 3), 0.4, 7, 30.0,

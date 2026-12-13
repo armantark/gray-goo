@@ -96,7 +96,7 @@ func kelp(parent: Node3D, size: float) -> void:
 			for blade in 8:
 				var twist := 2.4 * blade + side
 				var direction := Vector3(cos(twist), 0.0, sin(twist))
-				var root := Vector3(0.56 * side, -0.075, -0.33) + direction * 0.096
+				var root := Vector3(0.51 * side, -0.075, -0.54) + direction * 0.096
 				var reach := 0.56 + 0.26 * sin(blade * 5.2 + side)
 				var pigment := Color("39deac").lerp(Color("bcef55"), sin(twist) * 0.5 + 0.5)
 				for row in 11:
