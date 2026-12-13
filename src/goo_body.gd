@@ -615,7 +615,7 @@ func _update_eyes(delta: float) -> void:
 		_eye_offsets[e] += surface_normal * maxf(-radius * 0.04 - _eye_offsets[e].dot(surface_normal), 0.0)
 		_eyes[e].position = surface / total - global_position + surface_normal * radius * 0.10 + _eye_offsets[e]
 		var gaze := (Vector3.UP * 0.9 + _facing * 0.3).normalized()
-		_eyes[e].basis = Basis(side, gaze.cross(side).normalized(), gaze).scaled(Vector3(0.23, 0.265, 0.23) * radius)
+		_eyes[e].basis = Basis(side, gaze.cross(side).normalized(), gaze).scaled(Vector3(0.275, 0.31, 0.275) * radius)
 		if camera != null:
 			var mouse_offset := gaze_screen_position - camera.unproject_position(_eyes[e].global_position)
 			var offset := mouse_offset.limit_length(100.0) * 0.004

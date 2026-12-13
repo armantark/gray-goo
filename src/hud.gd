@@ -424,7 +424,10 @@ func update_game(radius: float, initial: float, goal: float, tier: int, camera: 
 		var screen_radius := radius / camera.size * get_viewport().get_visible_rect().size.y
 		var size := lerpf(FoodPointer.SMALLEST, FoodPointer.LARGEST, target_reward)
 		pointer.scale_factor = lerpf(pointer.scale_factor, size, 1.0 - exp(-8.0 * get_process_delta_time()))
-		pointer.position_on_screen = center + pointer.direction * (screen_radius + 16.0 + 17.0 * pointer.scale_factor)
+		var distance := center.distance_to(destination)
+		# The outline takes over at contact. A full arrow here would hide the next bite.
+		pointer.target_visible = distance > screen_radius * 1.65 + 20.0
+		pointer.position_on_screen = center + pointer.direction * minf(distance * 0.57, screen_radius + 16.0 + 17.0 * pointer.scale_factor)
 	pointer.queue_redraw()
 
 # Sizes from a tenth of a light year upward read in light years, as astronomy does.
