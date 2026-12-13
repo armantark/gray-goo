@@ -205,10 +205,10 @@ const PLACED := [
 	["nucleus", Vector2(2.8, 23.9), 190, 0.6],
 	["nucleus", Vector2(-9.8, -12.7), 330, 0.52],
 	# Newly formed atoms at the vertex, where the goo starts among them.
-	["new_hydrogen", Vector2(-41.1, 28.0), 0, 1.3],
+	["new_hydrogen", Vector2(-42.7, 29.05), 0, 1.3],
 	["new_helium", Vector2(-40.7, 31.2), 120, 1.3],
 	["new_hydrogen", Vector2(-45.8, 27.0), 240, 1.3],
-	["new_helium", Vector2(-46.0, 32.9), 20, 1.3],
+	["new_helium", Vector2(-45.23, 31.27), 20, 1.3],
 	# Nucleons knocked free, in twos and threes at the bends of the tracks and alone between them.
 	["proton", Vector2(-36.4, 25.4), 10, 0.18],
 	["neutron", Vector2(-35.8, 24.7), 130, 0.18],
@@ -231,7 +231,7 @@ const PLACED := [
 	["neutron", Vector2(-49.5, 36.9), 155, 0.18],
 	["proton", Vector2(-48.2, 37.1), 275, 0.18],
 	["neutron", Vector2(-42.0, 33.5), 50, 0.18],
-	["proton", Vector2(-39.9, 23.4), 170, 0.18],
+	["proton", Vector2(-45.35, 28.7), 170, 0.18],
 	["neutron", Vector2(-45.4, 25.3), 290, 0.18],
 	["proton", Vector2(-32.9, 29.6), 110, 0.18],
 	["neutron", Vector2(-52.5, 30.2), 230, 0.18],
@@ -271,7 +271,7 @@ const PLACED := [
 	["pion", Vector2(-53.8, 40.6), 125, 0.31],
 	# Photons and charged particles close to the vertex: photons flew straight into the gaps between
 	# the tracks, electrons and positrons curled off beside them.
-	["photon", Vector2(-40.9, 24.9), 320, 0.1],
+	["photon", Vector2(-44.87, 29.35), 320, 0.1],
 	["photon", Vector2(-37.0, 29.2), 355, 0.12],
 	["photon", Vector2(-49.2, 28.6), 175, 0.09],
 	["photon", Vector2(-42.8, 37.1), 95, 0.11],
@@ -283,7 +283,7 @@ const PLACED := [
 	["photon", Vector2(-50.4, 33.1), 200, 0.1],
 	["photon", Vector2(-46.9, 41.2), 110, 0.11],
 	["photon", Vector2(-36.3, 20.0), 300, 0.13],
-	["electron", Vector2(-42.3, 26.8), 0, 0.1],
+	["electron", Vector2(-45.87, 29.79), 0, 0.1],
 	["electron", Vector2(-39.8, 27.5), 0, 0.12],
 	["electron", Vector2(-35.5, 24.4), 0, 0.09],
 	["electron", Vector2(-33.9, 21.4), 0, 0.14],
@@ -291,7 +291,7 @@ const PLACED := [
 	["electron", Vector2(-34.5, 36.1), 0, 0.08],
 	["electron", Vector2(-48.9, 22.4), 0, 0.12],
 	["electron", Vector2(-54.7, 16.3), 0, 0.1],
-	["positron", Vector2(-44.8, 34.1), 0, 0.1],
+	["positron", Vector2(-42.55, 30.92), 0, 0.1],
 	["positron", Vector2(-47.0, 36.7), 0, 0.13],
 	["positron", Vector2(-49.9, 38.9), 0, 0.09],
 	["positron", Vector2(-29.5, 38.3), 0, 0.12],
@@ -330,7 +330,7 @@ func definition() -> Dictionary:
 			{"radius": 0.38, "view_size": 12.0, "start_position": Vector3(-36.2, 0, 27.0)},
 			{"radius": 0.85, "view_size": 20.0, "start_position": Vector3(-22.3, 0, 15.4)},
 			{"radius": 1.5, "view_size": 30.0, "meters_per_unit": 1e-11, "start_position": Vector3(-60.0, 0, -8.0)},
-			{"radius": 2.1, "view_size": 42.0, "meters_per_unit": 1e-10, "start_position": Vector3(9.5, 0, -23.5)}],
+			{"radius": 2.1, "view_size": 42.0, "meters_per_unit": 1e-10, "start_position": Vector3(20.5, 0, -22.2)}],
 		"growth_scale": 0.165,
 		"background_color": Color("0b1622"), "ground_color": Color("263644"),
 		"key_color": Color("e4ebe8"), "fill_color": Color("8da4bb"),
@@ -681,7 +681,7 @@ func _bind_quarks(nucleon: Food, count: int, phase: int) -> void:
 		var at := Vector2.from_angle(TAU * index / count) * 0.1
 		var quark := _food("quark", at, 0.075, "Bound quark", 0, nucleon)
 		quark.visual.position.y = 0.075
-		quark.rename("Bound quark", Color(["ed7169", "77bba0", "719ed6"][index % 3]))
+		quark.rename("Bound quark", Color(["ff765e", "6be7b0", "70bcff"][index % 3]))
 	var gluon := _food("gluon", Vector2.ZERO, 0.06, "Binding gluon", 0, nucleon)
 	gluon.visual.position.y = 0.12
 	_gluons.append({"food": gluon, "phase": float(phase)})
@@ -809,7 +809,12 @@ func step(delta: float) -> void:
 	for entry in _gluons:
 		var gluon: Food = entry.food
 		if gluon.active:
-			gluon.position.x = sin((world._time + float(entry.phase)) * 3.0) * 0.06
+			var phase := world._time + float(entry.phase)
+			gluon.position.x = sin(phase * 3.0) * 0.06
+			gluon.visual.rotation.y = phase * 1.7
+			for part in gluon.parent_food.parts:
+				if part.active and part != gluon:
+					part.visual.rotation.y = phase * 0.9
 	for item in _background:
 		item.rotation.y += delta * 0.013
 		item.position.x += sin(world._time * 0.07) * delta * 0.06
