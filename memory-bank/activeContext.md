@@ -2,7 +2,13 @@
 
 Last staleness sweep: 2026-09-05
 
-## Current state, 2026-09-23 13:50
+## Current state, 2026-12-12
+
+Gray Goo’s four existing levels have a playable tour. Open the local Mac app and choose Escape → Play tour, or use Play tour on the desktop web title screen. Move or click to take control in the current shot. In the menu, 1–5 selects a starting scale before a scene click. H hides the HUD and target outline and unlocks closer zoom. The tour can also start with `-- --tour`.
+
+The signed local app, Mac ZIP and packed web build were rebuilt from 8b3576e. Public downloads and the hosted game are unchanged. See [run evidence](progress.md) and [the tour](status-updates/four-scenes-results-2026-12-12.html). The outstanding license check still applies before any public release.
+
+## Previous state, 2026-09-23 13:50
 
 All four levels follow the owner's food mix and momentum rules (systemPatterns "Food mix and momentum"): hand-placed edible scatter supplies 73 to 85% of each view's growth, spawns release out of view, levels last by a per-level growth scale, and small composites draw as one simple shape after late jumps. The procedural body is retired; the shell moves at its full commanded speed with its grips following the body, so it no longer stretches. Final routes on master 14cebcb (`scripts/route.sh`, seeds 0 and 21): Sugar Water 410.5/427.5 s, Tide Pool 406.1/410.5 s, Skatepark Bowl 411.5/431.6 s, Cosmic Web 533.8/536.0 s; zero missed meals, zero stalls over 2 s; longest meal gaps 2.8 to 6.7 s (Tide Pool seed 21 worst). Open: the owner's playtest of all four levels, the unmerged `coral-crown` branch, the license check, and the overdue staleness sweep.
 
