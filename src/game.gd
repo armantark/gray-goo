@@ -76,7 +76,7 @@ func _install_controls() -> void:
 			event.physical_keycode = key
 			InputMap.action_add_event(action, event)
 
-func start_level(index: int) -> void:
+func start_level(index: int, tier: int = 0) -> void:
 	_last_frame_usec = 0
 	get_tree().paused = false
 	Engine.time_scale = 1.0
@@ -92,19 +92,18 @@ func start_level(index: int) -> void:
 		world.free()
 	_level = index
 	_won = false
-	_tier = 0
+	_tier = tier
 	world = GameWorld.new()
 	add_child(world)
-	world.build(index)
+	world.build(index, GameWorld.DEFAULT_SEED, tier)
 	goo = GooBody.new()
 	add_child(goo)
-	goo.configure(world.get_start(), world.config.initial_radius,
+	goo.configure(world.get_start(), world.player_radius,
 		world.get_ground_height, world.get_obstacles, world.field)
-	_volume = pow(world.config.initial_radius, 3.0)
-	world.player_radius = goo.radius
+	_volume = pow(goo.radius, 3.0)
 	rig = GooCamera.new()
 	add_child(rig)
-	rig.configure(world.field, world.config.jumps[0].view_size, goo, world.get_ground_height,
+	rig.configure(world.field, world.config.jumps[tier].view_size, goo, world.get_ground_height,
 		world.config.get("tilt_degrees", 70.0))
 	hud.configure(index, world.config)
 	_music.stream = load(MUSIC_TRACKS[index])
@@ -356,5 +355,8 @@ func _shutdown() -> void:
 	_bite_sound.stop()
 	_win_sound.stop()
 	_music.stop()
-	await get_tree().create_timer(0.1, true, false, true).timeout
+	# The audio mixer drains on wall time, even when the game clock is paused or accelerated.
+	var until := Time.get_ticks_msec() + 100
+	while Time.get_ticks_msec() < until:
+		await get_tree().process_frame
 	get_tree().quit()

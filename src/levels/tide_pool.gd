@@ -262,9 +262,11 @@ func definition() -> Dictionary:
 		"key_color": Color("fff6e8"), "fill_color": Color("86dfff"),
 		"ground_color": Color("d6cca5"), "ground_material": sand, "tilt_degrees": 53.0,
 		"tiers": ["Plankton and polyps", "Branches and shells", "Pool animals", "Rocks and water", "The pool"],
-		"jumps": [{"radius": 0.55, "view_size": 14.0}, {"radius": 0.85, "view_size": 20.0},
-			{"radius": 1.55, "view_size": 32.0}, {"radius": 2.4, "view_size": 45.0},
-			{"radius": 3.4, "view_size": 64.0}],
+		"jumps": [{"radius": 0.55, "view_size": 14.0},
+			{"radius": 0.85, "view_size": 20.0, "start_position": Vector3(0.1, 0, -25.1)},
+			{"radius": 1.55, "view_size": 32.0, "start_position": Vector3(-21, 0, 14)},
+			{"radius": 2.4, "view_size": 45.0, "start_position": Vector3(23, 0, 30)},
+			{"radius": 3.4, "view_size": 64.0, "start_position": Vector3(1.5, 0, -6)}],
 		"growth_scale": 0.35,
 		"simple": {"plankton": "", "periwinkle": "", "snail": "", "coral_branch": ""}}
 

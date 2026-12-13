@@ -1,6 +1,10 @@
 class_name GameWorld
 extends Node3D
 
+const DEFAULT_SEED := 7309
+const LAYOUTS := [preload("res://src/levels/sugar_water.gd"), preload("res://src/levels/tide_pool.gd"),
+		preload("res://src/levels/skatepark.gd"), preload("res://src/levels/cosmic_web.gd")]
+
 var config: Dictionary
 var field := Rect2(-50.0, -50.0, 100.0, 100.0)
 var foods: Array[Food] = []
@@ -51,27 +55,28 @@ var _by_size: Array[Food] = []
 var _grown_past := 0
 var _reach := 0.0
 
-func build(level_index: int, random_seed: int = 7309) -> void:
+func build(level_index: int, random_seed: int = DEFAULT_SEED, tier: int = 0) -> void:
 	_level = level_index
 	_rng.seed = random_seed + level_index * 197
-	var layouts := [preload("res://src/levels/sugar_water.gd"), preload("res://src/levels/tide_pool.gd"),
-		preload("res://src/levels/skatepark.gd"), preload("res://src/levels/cosmic_web.gd")]
-	_layout = layouts[level_index].new()
+	_layout = LAYOUTS[level_index].new()
 	config = _layout.definition()
 	field = config.field
 	growth_scale = config.get("growth_scale", 1.0)
 	_lighting(config.background_color, config.key_color, config.fill_color)
 	_terrain(config.ground_color, config.get("visible_ground", true))
 	_layout.build(self)
-	for food in foods:
-		_simplify(food)
-	player_radius = float(config.initial_radius)
+	# A direct start needs the same detail, unit scale and edibility cursor as normal play.
+	advance_scale(tier)
+	if tier > 0:
+		_layout.step(0.0)
+		_retire_empty_containers()
+	player_radius = config.jumps[tier].radius
 	_reach = player_radius * EAT_MARGIN
 	_grown_past = _size_index(_reach)
 	_walls()
 
 func get_start() -> Vector3:
-	var point: Vector3 = config["start_position"]
+	var point: Vector3 = config.jumps[current_tier].get("start_position", config.start_position)
 	point.y = get_ground_height(point)
 	return point
 
