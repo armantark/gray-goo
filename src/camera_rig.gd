@@ -9,6 +9,11 @@ var field: Rect2
 var subject: Node3D
 var yaw := 0.0
 var zoom := 1.0
+var close_up := false:
+	set(enabled):
+		if close_up and not enabled:
+			zoom = maxf(0.75, zoom)
+		close_up = enabled
 var mouse_steering := false
 var _tilt: float
 var _view_size := 10.0
@@ -94,7 +99,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		yaw -= event.relative.x * 0.006
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			zoom = maxf(0.75, zoom - 0.07)
+			zoom = maxf(0.34 if close_up else 0.75, zoom - 0.07)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			zoom = minf(1.3, zoom + 0.07)
 

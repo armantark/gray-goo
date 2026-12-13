@@ -250,10 +250,12 @@ func _process(delta: float) -> void:
 		_last_frame_usec = now
 	_advance_slow_moment(delta)
 	var target := world.nearest_edible(goo.global_position, goo.radius)
-	if target != _highlighted_target:
+	rig.close_up = hud.clean_view
+	var outline := target if not hud.clean_view else null
+	if outline != _highlighted_target:
 		if is_instance_valid(_highlighted_target):
 			_highlighted_target.set_highlighted(false)
-		_highlighted_target = target
+		_highlighted_target = outline
 		if is_instance_valid(_highlighted_target):
 			_highlighted_target.set_highlighted(true)
 	var target_position := Vector3.ZERO

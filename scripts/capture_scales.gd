@@ -19,7 +19,6 @@ func _run() -> void:
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	current_scene = game
-	game.hud.hide()
 	game.set_physics_process(false)
 	seed(439)
 	for level in GameWorld.LAYOUTS.size():
@@ -27,6 +26,7 @@ func _run() -> void:
 			continue
 		for tier in GameWorld.LAYOUTS[level].new().definition().jumps.size():
 			game.start_level(level, tier)
+			game.hud.clean_view = true
 			game.world.player_position = game.goo.global_position
 			await create_timer(0.45).timeout
 			await RenderingServer.frame_post_draw

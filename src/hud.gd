@@ -23,7 +23,10 @@ var menu: ColorRect
 var _slides: Array[Dictionary] = []
 var _tabs: Array[Button] = []
 var _start_tier := 0
-var _hide_hud := false
+var clean_view := false:
+	set(enabled):
+		clean_view = enabled
+		_root.visible = not enabled and not menu.visible
 var next_button: Button
 var hint_label: Label
 var pointer: FoodPointer
@@ -439,8 +442,6 @@ func _build_music_control(column: HBoxContainer) -> void:
 		music_changed.emit(enabled))
 
 func configure(index: int, config: Dictionary) -> void:
-	_hide_hud = false
-	_root.show()
 	_scene_index = index
 	_config = config
 	_meters_per_unit = float(config.meters_per_unit)
@@ -452,6 +453,7 @@ func configure(index: int, config: Dictionary) -> void:
 	_last_meal.hide()
 	completion.hide()
 	menu.hide()
+	clean_view = false
 	hint_label.get_parent().modulate.a = 1.0
 	_hint_time = 0.0
 
@@ -501,6 +503,7 @@ static func format_size(meters: float) -> String:
 	return "%.2f fm" % (meters / 1e-15)
 
 func show_completion() -> void:
+	clean_view = false
 	completion.show()
 	next_button.text = "Back to the first slide" if _scene_index == GameWorld.LAYOUTS.size() - 1 else "Next level"
 
@@ -508,14 +511,13 @@ func toggle_menu() -> void:
 	menu.visible = not menu.visible
 	if menu.visible:
 		_select_tier(0)
-	_root.visible = not menu.visible and not _hide_hud
+	_root.visible = not menu.visible and not clean_view
 	pause_requested.emit(menu.visible)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if not menu.visible and event.physical_keycode == KEY_H:
-			_hide_hud = not _hide_hud
-			_root.visible = not _hide_hud
+			clean_view = not clean_view
 		elif menu.visible and event.keycode >= KEY_1 and event.keycode <= KEY_5:
 			_select_tier(event.keycode - KEY_1)
 	if event.is_action_pressed("ui_cancel"):
