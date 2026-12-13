@@ -139,7 +139,12 @@ func _take_over() -> void:
 		_play_track(_level)
 
 func _input(event: InputEvent) -> void:
-	if _tour != null and (event is InputEventKey or event is InputEventMouseButton) and event.is_pressed():
+	if _tour == null or not event.is_pressed():
+		return
+	if event is InputEventMouseButton or event.is_action_pressed("ui_cancel"):
+		_take_over()
+	elif event is InputEventKey and (event.physical_keycode == KEY_H or event.is_action("move_up")
+			or event.is_action("move_down") or event.is_action("move_left") or event.is_action("move_right")):
 		_take_over()
 
 func _physics_process(delta: float) -> void:

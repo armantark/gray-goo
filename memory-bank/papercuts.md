@@ -38,3 +38,5 @@
 - 2026-12-12 16:51 PST The first repeatable test in builds/reef/seeded.log won every level but measured longest meal gaps of 4.5 s, 6.4 s, 5.0 s and 4.4 s.
 - 2026-12-12 16:55 PST builds/reef/paths measured remaining gaps above 4 s in Sugar Water (4.2 s and 4.167 s) and Coral Colony Tide Pool (4.283 s).
 - 2026-12-12 16:59 PST builds/reef/verified-worlds.log measured `TIER_BUDGET Coral Colony Tide Pool tier=0 radius=0.85005371213112 target=0.85 closes=true placed_share=0.918 mix=fail spawn_seconds=20.25` after the west sand shell moved. builds/reef/lagoon measured a 4.467 s second-tier gap chasing fry.
+- 2026-12-12 17:04 PST builds/reef/packaged-tour.log showed only `LEVEL_READY 1 Coral Colony Tide Pool` in 41 s after launching with `-- --tour`. Two overlapping native checks shared the Godot user log, which contained NUL bytes. Use the individual stdout captures.
+- 2026-12-12 17:04 PST builds/reef/verified-web.png showed a bright rectangle on a newly edible galaxy. The food overlay drew the full PlaneMesh that carries the halo.

@@ -122,6 +122,9 @@ func signal_edible(flash: Material) -> void:
 	tween.tween_callback(func(): _highlight_visual(visual, _target_outline if _highlighted else null))
 
 func _highlight_visual(node: Node, material: Material) -> void:
+	# Halo shaders fade out before the edge of the plane. A solid overlay exposes the quad.
+	if node is MeshInstance3D and node.mesh is PlaneMesh:
+		return
 	if node is GeometryInstance3D:
 		node.material_overlay = material
 	for child in node.get_children():
