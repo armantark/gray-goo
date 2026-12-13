@@ -4,9 +4,9 @@ Last staleness sweep: 2026-09-05
 
 ## Current state, 2026-12-12
 
-Gray Goo’s four existing levels have a playable tour. Open the local Mac app and choose Escape → Play tour, or use Play tour on the desktop web title screen. Move or click to take control in the current shot. In the menu, 1–5 selects a starting scale before a scene click. H hides the HUD and target outline and unlocks closer zoom. The tour can also start with `-- --tour`.
+Gray Goo’s four existing levels have a playable tour. Open the Mac app and choose Escape → Play tour, or use Play tour on the desktop web title screen. Move or click to take control in the current shot. In the menu, 1–5 selects a starting scale before a scene click. H hides the HUD and target outline and unlocks closer zoom. The tour can also start with `-- --tour`.
 
-The signed local app, Mac ZIP and packed web build were rebuilt from 8b3576e. Public downloads and the hosted game are unchanged. See [run evidence](progress.md) and [the tour](status-updates/four-scenes-results-2026-12-12.html). The outstanding license check still applies before any public release.
+[Play in a desktop browser](https://gray-goo.tarkavor.chatgpt.site) or [get the Mac build and release notes](https://github.com/armantark/gray-goo/releases/tag/release-2026-12-12). The GPT-6.3 Astra tech demo ships from 67e563f on both platforms. All four original scores now have a new rhythm section performance. See [release checks](progress.md), [the tour](status-updates/four-scenes-results-2026-12-12.html) and [the music comparison](status-updates/astra-release-results-2026-12-12.html).
 
 ## Previous state, 2026-09-23 13:50
 
