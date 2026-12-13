@@ -90,6 +90,9 @@ func start_level(index: int, tier: int = 0) -> void:
 		rig.free()
 	if is_instance_valid(goo):
 		goo.free()
+	if is_instance_valid(_highlighted_target):
+		_highlighted_target.set_highlighted(false)
+		_highlighted_target = null
 	if is_instance_valid(world):
 		world.free()
 	_level = index
@@ -381,7 +384,7 @@ func _exit_tree() -> void:
 		_win_sound.stream = null
 	Engine.time_scale = 1.0
 
-func _shutdown() -> void:
+func _shutdown(exit_code: int = 0) -> void:
 	if _closing:
 		return
 	_closing = true
@@ -396,4 +399,4 @@ func _shutdown() -> void:
 	var until := Time.get_ticks_msec() + 100
 	while Time.get_ticks_msec() < until:
 		await get_tree().process_frame
-	get_tree().quit()
+	get_tree().quit(exit_code)
