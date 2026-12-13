@@ -36,13 +36,14 @@ vec3 accretion(vec3 surface, float facing) {
 	if (r < 0.42) {
 		return surface * 0.28 + vec3(1.0, 0.69, 0.32) * pow(1.0 - facing, 5.0);
 	}
-	float spin = TIME * (0.31 + 0.56 / r) + 4.8 * r;
+	float spin = TIME * 0.82 + 4.8 * r;
 	vec2 orbit = mat2(vec2(cos(spin), sin(spin)), vec2(-sin(spin), cos(spin))) * point.xz;
-	float eddies = texture(turbulence, orbit * 0.15).r;
-	float rings = texture(turbulence, vec2(r * 1.95 + eddies * 0.06, orbit.y * 0.055)).r;
+	float inner = texture(turbulence, orbit * 0.19 + 0.05 * vec2(cos(TIME), sin(TIME))).r;
+	float eddies = mix(inner, texture(turbulence, orbit * 0.15).r, smoothstep(0.47, 0.97, r));
+	float rings = texture(turbulence, vec2(r * 0.93 + eddies * 0.09, orbit.y * 0.075)).r;
 	float heat = 1.0 - smoothstep(0.45, 1.0, r);
 	vec3 hot = mix(vec3(0.16, 0.048, 0.014), vec3(1.0, 0.62, 0.22), heat);
-	return mix(hot, surface, 0.26) * (0.32 + rings * 1.28) * (1.0 + 0.67 * point.x / r)
+	return mix(hot, surface, 0.18) * (0.10 + rings * 1.34) * (1.0 + 0.67 * point.x / r)
 		+ vec3(1.2, 1.0, 0.84) * exp(-48.0 * abs(r - 0.47));
 }
 

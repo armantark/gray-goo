@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
 uniform vec4 color : source_color = vec4(1.0, 0.9, 0.7, 1.0);
 uniform bool corona = true;
+uniform sampler2D turbulence : filter_linear_mipmap, repeat_enable;
 
 void vertex() {
 	vec4 center = MODELVIEW_MATRIX[3];
@@ -22,6 +23,10 @@ void fragment() {
 		float altitude = max(radius - 0.4, 0.0);
 		intensity += (0.45 + rays * 0.07) * exp(-altitude * (15.0 - 2.3 * rays));
 		ALBEDO *= color.rgb;
+	} else {
+		float swirl = texture(turbulence, p * 0.19).r;
+		float dust = texture(turbulence, p * 0.54 + 0.13 * swirl).r;
+		intensity *= (swirl * swirl + dust * dust) * 1.4;
 	}
 	ALPHA = intensity * (1.0 - smoothstep(0.65, 1.0, radius)) * COLOR.a;
 }

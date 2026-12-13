@@ -267,6 +267,7 @@ var _web: Node3D
 var _spinning: Array[Food] = []
 var _detail_tier := 0
 var _stellar_materials: Dictionary[String, ShaderMaterial] = {}
+var _dust := ShaderMaterial.new()
 static var _turbulence: ImageTexture
 
 func definition() -> Dictionary:
@@ -295,6 +296,8 @@ func build(world: GameWorld) -> void:
 		var image := noise.get_seamless_image(512, 512)
 		image.generate_mipmaps()
 		_turbulence = ImageTexture.create_from_image(image)
+	_dust.shader = preload("res://shaders/cosmic_dust.gdshader")
+	_dust.set_shader_parameter("turbulence", _turbulence)
 	_web = Node3D.new()
 	_web.name = "The filaments of the cosmic web"
 	world.add_child(_web)
@@ -358,7 +361,8 @@ func _illuminate(visual: Node3D, model: String) -> void:
 			# Turn the disk around its center so the horizon stays over the same contact point.
 			body.rotation.x = -0.65
 
-# A soft band of light along hand-placed points, smoothed between them.
+# Each filament has a spine with two thinner streams at different depths. They
+# separate in the voids and fall together again at the galaxy clusters.
 func _filament(points: Array, width: float) -> void:
 	var line := PackedVector2Array()
 	for index in points.size() - 1:
@@ -366,46 +370,50 @@ func _filament(points: Array, width: float) -> void:
 			line.append(points[index].cubic_interpolate(points[index + 1], points[maxi(index - 1, 0)],
 				points[mini(index + 2, points.size() - 1)], step / 12.0))
 	line.append(points[-1])
-	var vertices := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	var colors := PackedColorArray()
+	var streams := SurfaceTool.new()
+	streams.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var distance := 0.0
 	for index in line.size():
-		# Matter drains along filaments into the nodes, so a filament swells and brightens toward one.
+		if index > 0:
+			distance += line[index].distance_to(line[index - 1]) / width
 		var near := INF
 		for node in NODES:
 			near = minf(near, line[index].distance_to(node))
 		var swell := exp(-near / 30.0)
 		var along := (line[mini(index + 1, line.size() - 1)] - line[maxi(index - 1, 0)]).normalized()
-		var side := along.orthogonal() * width * (0.3 + 0.35 * swell)
-		for edge in [-1.0, 1.0]:
-			var point: Vector2 = line[index] + side * edge
-			vertices.append(Vector3(point.x, -0.3, point.y))
-			# The halo shader fades with distance from the UV center, so this fades across the band.
-			uvs.append(Vector2(0.5, 0.5 + edge * 0.5))
-			colors.append(Color(1.0, 1.0, 1.0, 0.35 + 0.65 * swell))
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_COLOR] = colors
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLE_STRIP, arrays)
-	_web.add_child(_glow_node(mesh, Color(0.42, 0.5, 0.64)))
+		var side := along.orthogonal() * width
+		for lane in 3:
+			var phase := distance * (0.62 + lane * 0.09) + lane * 4.0 + line[0].x
+			var spread := (0.32 + 0.21 * sin(phase)) * (lane - 1) * (1.0 - swell)
+			var breadth := (1.0 if lane == 1 else 0.36) * (0.78 + 0.34 * swell + 0.14 * cos(phase))
+			var depth := -0.35 - width * (1.0 - swell) * (0.12 * lane + 0.08 * cos(phase) + 0.1)
+			var light := (0.48 + 0.62 * swell) * (1.0 if lane == 1 else 0.68)
+			for edge in [-1.0, 1.0]:
+				var point: Vector2 = line[index] + side * (spread + breadth * edge)
+				streams.set_uv(Vector2(distance + lane * 17.0 + line[0].y, edge))
+				streams.set_uv2(Vector2(0.2 + lane * 0.28, light))
+				streams.add_vertex(Vector3(point.x, depth, point.y))
+			if index > 0:
+				var base := index * 6 + lane * 2
+				for offset in [-6, -5, 0, 0, -5, 1]:
+					streams.add_index(base + offset)
+	_web.add_child(_cloud(streams.commit(), _dust))
 
 func _glow(parent: Node3D, size: float, color: Color) -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE * size
-	var glow := _glow_node(plane, color)
-	parent.add_child(glow)
-	glow.position.y = -0.2
-
-func _glow_node(mesh: Mesh, color: Color) -> MeshInstance3D:
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://shaders/star_halo.gdshader")
 	material.set_shader_parameter("color", color)
 	material.set_shader_parameter("corona", false)
+	material.set_shader_parameter("turbulence", _turbulence)
+	var glow := _cloud(plane, material)
+	parent.add_child(glow)
+	glow.position.y = -0.2
+
+func _cloud(mesh: Mesh, material: ShaderMaterial) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
 	node.material_override = material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return node
