@@ -25,6 +25,7 @@ const WEST_DECK := [Vector2(-29.0, 4.0), Vector2(-29.0, 9.0)]
 # The street beyond the east gate, past the field's edge, so the park's traffic comes in from out
 # of view even when the view takes in the whole park.
 const GATE := [Vector2(55.0, 18.0), Vector2(55.0, 20.0)]
+const FOOT_GATE := [Vector2(55.0, 24.0), Vector2(55.0, 25.0)]
 # The service lane runs from the gate along the bowl's south side to the west lip and back,
 # between the coping and the cone slalom.
 const LANE_END := 2.0
@@ -508,7 +509,7 @@ func _build_spawns() -> void:
 	_world.spawn(_runaways)
 	_world.spawn({"kind": {"model": "skater", "label": "Skater on foot", "tier": 2, "density": 0.11,
 			"whole": _bowl, "reason": "Skaters walk in through the east gate to ride the park."},
-		"from": GATE, "sizes": Vector2(1.45, 1.7), "tiers": Vector2i(2, 4),
+		"from": FOOT_GATE, "sizes": Vector2(1.45, 1.7), "tiers": Vector2i(2, 4),
 		"rate": 0.8, "limit": 8, "lifetime": 40.0, "move": _walk})
 	_world.spawn({"kind": {"model": "parked_car", "label": "Park service cart", "tier": 3, "density": 0.07,
 			"whole": _street, "reason": "The park's service cart drives in through the east gate to empty the trash cans."},
@@ -531,14 +532,17 @@ func _roll(mover: Dictionary, delta: float, friction: float, wind: float) -> Vec
 	mover["velocity"] = velocity
 	return mover.at + velocity * delta
 
-# Skaters on foot walk in along the service lane and head for a spot on the south plaza.
+# The pedestrian entrance leads past the east quarter pipe on the plaza side
+# of the curb, away from the carts making their return trip to the parking bays.
 func _walk(mover: Dictionary, delta: float) -> Vector2:
 	if not mover.has("figure"):
 		mover.figure = _dress(mover.food.visual, int(mover.seed * _kits.size()), false)
 		mover.food.visual.rotation.y = PI * 0.5
-	Figure.stride(mover.figure, mover.age * 4.0 + mover.seed * 4.0)
-	var goal := Vector2(lerpf(-18.0, 26.0, mover.seed), 22.0 + 3.0 * sin(mover.seed * 17.0))
-	var step: Vector2 = (goal - mover.at).limit_length(1.8 * delta)
+	var goal := Vector2(lerpf(-18.0, 26.0, mover.seed), 26.5 + 2.1 * sin(mover.seed * 17.0))
+	var remaining: Vector2 = goal - mover.at
+	# Count back from the destination, where both feet should be planted.
+	Figure.stride(mover.figure, -remaining.length() / (0.33 * mover.food.radius))
+	var step := remaining.limit_length(1.8 * delta)
 	return mover.at + step + step.orthogonal() * sin(mover.age * 6.0) * 0.15
 
 # Service vehicles drive west along the lane to the west lip, turn, and drive back to park in the
@@ -584,7 +588,7 @@ func _build_street() -> void:
 	for index in range(15):
 		var z := -41.0 + index * 6.0
 		_fence(Vector3(-48.0, 0, z), PI * 0.5)
-		if absf(z - 20.0) > 5.0:
+		if absf(z - 22.0) > 5.0:
 			_fence(Vector3(52.0, 0, z), PI * 0.5)
 
 func _fence(at: Vector3, turn: float) -> void:
