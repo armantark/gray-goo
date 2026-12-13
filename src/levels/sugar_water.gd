@@ -10,6 +10,7 @@ extends RefCounted
 # its hydration shell, far from it it only jostles.
 
 const Geometry = preload("res://src/levels/atomic_cosmic_geometry.gd")
+const Drop = preload("res://src/levels/sugar_drop.gd")
 const NUCLEON_RADIUS := 0.18
 # A new atom's nucleons stand this many times farther apart than in a settled nucleus, so each
 # one's quarks sit clear of its neighbors.
@@ -310,7 +311,7 @@ const BACKDROP := [
 ]
 
 var world: GameWorld
-var drop: Node3D
+var drop: Drop
 var _orbits: Array[Dictionary] = []
 var _gluons: Array[Dictionary] = []
 var _background: Array[Node3D] = []
@@ -331,7 +332,7 @@ func definition() -> Dictionary:
 		"growth_scale": 0.165,
 		"background_color": Color("0b1622"), "ground_color": Color("263644"),
 		"key_color": Color("e4ebe8"), "fill_color": Color("8da4bb"),
-		"ground_texture": "res://assets/models/ground_particle.png",
+		"ground_material": Drop.depth_material(),
 		"simple": {"proton": "", "neutron": "", "electron": "", "positron": "", "pion": ""}}
 
 func ground_height(_point: Vector3) -> float:
@@ -339,24 +340,9 @@ func ground_height(_point: Vector3) -> float:
 
 func build(scene_world: GameWorld) -> void:
 	world = scene_world
-	drop = Node3D.new()
-	drop.name = "SugarWaterDrop"
-	drop.scale = Vector3.ONE * 1.5
+	drop = Drop.new()
 	world.add_child(drop)
-	Geometry.line(drop, PackedVector3Array([Vector3(-51, 0.03, -27), Vector3(-33, 0.03, -43),
-		Vector3(8, 0.03, -47), Vector3(46, 0.03, -36), Vector3(58, 0.03, -8),
-		Vector3(49, 0.03, 30), Vector3(14, 0.03, 46), Vector3(-24, 0.03, 42),
-		Vector3(-53, 0.03, 17), Vector3(-58, 0.03, -9), Vector3(-51, 0.03, -27)]), Color("91c3d4"))
-	var tracks := Node3D.new()
-	tracks.name = "The gamma ray's particle tracks"
-	world.add_child(tracks)
-	Geometry.line(tracks, PackedVector3Array([Vector3(RAY_ENTRY.x, 0.02, RAY_ENTRY.y), Vector3(VERTEX.x, 0.02, VERTEX.y)]),
-		Color("4b6c80"))
-	for track in TRACKS:
-		var points := PackedVector3Array()
-		for point: Vector2 in track:
-			points.append(Vector3(point.x, 0.02, point.y))
-		Geometry.line(tracks, points, Color("3d5a6e"))
+	drop.build(world, RAY_ENTRY, TRACKS)
 	var shower := "The gamma ray's shower strewed its particles along the tracks."
 	var reason := "Atoms condense past the ends of the shower's tracks, lightest nearest."
 	var split := "The gamma ray split the water it crossed into small molecules."
@@ -392,6 +378,8 @@ func build(scene_world: GameWorld) -> void:
 		kinds[ELEMENTS[element[0]].to_lower()] = {"label": ELEMENTS[element[0]] + " atom", "tier": 3, "density": 0.0,
 			"whole": drop, "reason": reason, "build": _settled_atom.bind(element[0], element[1])}
 	world.place(PLACED, kinds)
+	for food in world.foods:
+		drop.watch(food)
 	_build_background()
 	_build_spawns()
 
@@ -691,10 +679,14 @@ func _world_spawn(model: String, label: String, tier: int, reason: String, from:
 		tiers: Vector2i, rate: float, limit: int, lifetime: float, move: Callable, composite: Callable = Callable()) -> void:
 	var kind := {"model": model, "label": label, "tier": tier, "density": GROWTH_DENSITY if composite.is_null() else 0.0,
 		"whole": drop, "reason": reason, "lift": 0.1 if model != "" else 0.0}
-	if not composite.is_null():
-		kind["build"] = composite
+	kind["build"] = _spawned.bind(composite)
 	world.spawn({"kind": kind, "from": from, "sizes": sizes, "tiers": tiers, "rate": rate,
 		"limit": limit, "lifetime": lifetime, "move": move})
+
+func _spawned(food: Food, composite: Callable) -> void:
+	if not composite.is_null():
+		composite.call(food)
+	drop.watch(food)
 
 func _settled_atom(atom: Food, protons: int, neutrons: int) -> void:
 	_light_atom(atom, protons, neutrons)
@@ -758,6 +750,7 @@ func _build_background() -> void:
 		_background.append(root)
 
 func step(delta: float) -> void:
+	drop.step()
 	_step_drifters()
 	_step_orbits(delta)
 	for entry in _gluons:
