@@ -242,6 +242,7 @@ const OTHER_POOLS := [
 ]
 
 var _world: GameWorld
+var _reef := preload("res://src/levels/reef.gd").new()
 var _rim: Node3D
 var _beach: Node3D
 var _water: LocalPool
@@ -296,7 +297,7 @@ func build(world: GameWorld) -> void:
 	_water.set_basin(ground_height, world.config.ground_material)
 	_build_beach()
 	var kinds := {
-		"crown": {"model": "coral_fan", "label": "Great coral crown", "tier": 4, "density": 0.65,
+		"crown": {"label": "Great coral crown", "tier": 4, "density": 0.65,
 			"whole": _rim, "reason": "The great coral colony grows from the reef in the basin's deep end.", "build": _crown},
 		"coral_head": _head(HEAD),
 		"coral_bush": _head(BUSH),
@@ -334,13 +335,16 @@ func build(world: GameWorld) -> void:
 	world.place(PLACED, kinds)
 	_build_spawns()
 
-# Five fans crossed at the reef read as one crown from above; the model's own fan is the first.
 func _crown(crown: Food) -> void:
 	crown.milestone = true
-	for index in range(1, 5):
-		var fan := Art.model("coral_fan", float(Art.manifest().coral_fan.radius) * (1.0 - index * 0.06))
-		crown.visual.add_child(fan)
-		fan.rotation.y = index * PI / 5.0
+	crown.collider_radius = crown.radius * 0.7
+	crown.height = crown.radius * 1.17
+	crown.pigment = Color("f35668")
+	_reef.draw(crown.visual, "crown", crown.radius)
+	var fan := Art.model("coral_fan", crown.radius * 0.61)
+	crown.visual.add_child(fan)
+	fan.position = Vector3(0.1, 0.18, -0.43) * crown.radius
+	fan.rotation.y = -0.32
 
 func _head(form: Array) -> Dictionary:
 	return {"label": "Coral head", "tier": 2, "density": 0.014, "whole": _rim,
@@ -352,6 +356,8 @@ func _coral_head(head: Food, form: Array) -> void:
 	var base := Art.model("rock", head.radius * 0.39)
 	head.visual.add_child(base)
 	base.scale.y *= 0.28
+	head.pigment = Color("de5869")
+	_reef.draw(head.visual, "vents" if form == SPRAY else "garden", head.radius)
 	for branch in form:
 		var toward := Vector2.from_angle(deg_to_rad(branch[0]))
 		_add_branch(head, toward * head.radius * branch[1], head.radius * 0.34, -deg_to_rad(branch[0] + branch[2]))
