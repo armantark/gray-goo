@@ -9,33 +9,64 @@
     :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #0b1622; color: #f3eee0; }
     body { margin: 0; overflow: hidden; }
     canvas { display: block; width: 100vw; height: 100dvh; outline: none; touch-action: none; }
-    #start { position: fixed; inset: 0; display: grid; place-content: center; gap: 24px; text-align: center; background: #0b1622; padding: 24px; }
+    #start {
+      position: fixed; inset: 0; display: grid; align-items: center;
+      background: linear-gradient(90deg, #00253cbe, transparent 58%), url("cover.webp") 54% 50% / cover no-repeat #0a778b;
+    }
     #start[hidden] { display: none; }
-    h1 { font-size: clamp(40px, 8vw, 72px); margin: 0; font-weight: 650; }
-    button { padding: 16px 36px; background: #277f72; border: 2px solid transparent; border-radius: 8px; color: #f3eee0; font: inherit; font-size: 22px; cursor: pointer; }
-    button:hover { background: #319b8b; }
-    button:focus-visible { border-color: #ffe05a; outline: none; }
-    button:disabled { cursor: wait; opacity: .7; }
-    progress { width: min(320px, 75vw); margin: auto; accent-color: #f1c78a; }
-    p { max-width: 36ch; margin: 0; line-height: 1.5; }
+    main { width: 34%; margin-left: 3%; text-align: center; }
+    h1 {
+      margin: 0 0 0.26em; transform: rotate(-7deg); color: #fff8db;
+      font: 1000 min(13vw, 22vh)/0.83 "Arial Rounded MT Bold", "Avenir Next", system-ui, sans-serif;
+      letter-spacing: -0.057em; padding-right: 0.08em; -webkit-text-stroke: 0.077em #073349;
+      paint-order: stroke fill; filter: drop-shadow(0 0.044em #073349) drop-shadow(0 0.055em 0.02em #02273b55);
+    }
+    h1 span { display: block; color: #ffda61; }
+    #actions { display: flex; flex-wrap: wrap; gap: 0.66em; justify-content: center; font-size: clamp(15px, 1.7vw, 32px); }
+    button {
+      padding: 0.63em 1.36em; border: .13em solid #083448; border-radius: 2em; cursor: pointer;
+      font: inherit; font-weight: 750; background: #ffdb64; color: #083448; box-shadow: 0 .15em #083448;
+    }
+    #tour { background: #fff8de; }
+    button:hover { transform: translateY(-2px); filter: brightness(1.08); }
+    button:active { transform: translateY(.14em); box-shadow: none; }
+    button:focus-visible { outline: 3px solid white; outline-offset: 6px; }
+    button:disabled { cursor: wait; opacity: .72; }
+    progress { width: 75%; margin: 1.5em auto 0; accent-color: #ffdb64; }
+    p { line-height: 1.5; color: white; text-shadow: 0 1px 2px #052734; }
+    p:empty { display: none; }
+    @media (max-aspect-ratio: 6/5) {
+      #start { align-items: end; background-position: 69% 50%; background-image: linear-gradient(0deg, #00253cd9, transparent 68%), url("cover.webp"); }
+      main { width: 94%; margin: 0 auto 7vh; }
+      h1 { font-size: min(15vw, 13vh); transform: rotate(-4deg); }
+      h1 span { display: inline; }
+      #actions { font-size: clamp(17px, 3vw, 28px); }
+    }
   </style>
   $GODOT_HEAD_INCLUDE
 </head>
 <body>
   <canvas id="canvas" tabindex="0" aria-label="Gray Goo game">This game needs a browser with WebGL 2 support.</canvas>
   <div id="start">
-    <h1>Gray Goo</h1>
-    <button id="play" type="button">Play</button>
-    <progress id="progress" hidden aria-label="Loading game"></progress>
-    <p id="notice" role="status">Eat smaller objects. Keep growing.</p>
+    <main>
+      <h1>Gray <span>Goo</span></h1>
+      <div id="actions">
+        <button id="play" type="button">Play</button>
+        <button id="tour" type="button">Play tour</button>
+      </div>
+      <progress id="progress" hidden aria-label="Loading game"></progress>
+      <p id="notice" role="status"></p>
+    </main>
   </div>
   <script src="$GODOT_URL"></script>
   <script>
     const engine = new Engine($GODOT_CONFIG);
     const play = document.getElementById('play');
+    const tour = document.getElementById('tour');
     const notice = document.getElementById('notice');
     const progress = document.getElementById('progress');
-    async function startGame() {
+    async function startGame(guided = false) {
+      tour.disabled = true;
       play.disabled = true;
       progress.hidden = false;
       notice.textContent = 'Loading the game';
@@ -44,6 +75,7 @@
         if (!('DecompressionStream' in window)) missing.push('DecompressionStream');
         if (missing.length) throw new Error('This browser cannot run the game. Try a current Chrome or Firefox browser.');
         await engine.startGame({
+          args: guided ? ['--', '--tour'] : [],
           onProgress(current, total) {
             if (total > 0) { progress.max = total; progress.value = current; }
           },
@@ -55,12 +87,14 @@
         console.error(error);
         progress.hidden = true;
         notice.textContent = error.message;
+        tour.hidden = true;
         play.textContent = 'Reload';
         play.disabled = false;
         play.onclick = () => location.reload();
         throw error;
       }
     }
+    tour.onclick = () => { void startGame(true).catch(() => {}); };
     play.onclick = () => { void startGame().catch(() => {}); };
     if (document.modelContext?.registerTool) {
       const lifecycle = new AbortController();

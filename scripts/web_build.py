@@ -11,6 +11,7 @@ BINARY_SUFFIXES = (".wasm", ".pck")
 
 
 def pack():
+    shutil.copyfile(OUTPUT.parent / "web" / "cover.webp", OUTPUT / "cover.webp")
     shutil.copytree(OUTPUT.parent / "licenses", OUTPUT / "licenses", dirs_exist_ok=True)
     for suffix in BINARY_SUFFIXES:
         path = OUTPUT / ("index" + suffix)

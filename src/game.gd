@@ -64,7 +64,10 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--performance":
 			_record_performance = true
-	start_level(0)
+	if OS.get_cmdline_user_args().has("--tour"):
+		start_tour()
+	else:
+		start_level(0)
 
 func _install_controls() -> void:
 	var bindings := {
