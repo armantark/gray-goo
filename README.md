@@ -2,11 +2,22 @@
 
 An eat-and-grow game for Mac and desktop browsers with four scenes: Sugar Water, Coral Colony Tide Pool, Skatepark Bowl, and Cosmic Web. Each place has five food tiers and four size jumps. Objects belong to visible larger structures, and eating their parts changes what remains.
 
+## GPT-6.3 Astra tech demo
+
+I gave GPT-6.3 Astra an hour to improve the four existing levels of Gray Goo. It built on the work Claude Opus 5.5 did in September. Most of the changes are visual.
+
+- In Coral Colony Tide Pool, swim up to a striped oyster. It opens and tosses you a pearl you can eat.
+- Skatepark Bowl has a worn sunset mural, a maple vert ramp and skaters who lean into turns.
+- In Sugar Water, you can see the quarks inside a proton and watch electrons orbit.
+- In Cosmic Web, eating a spiral arm leaves a gap in the dust all the way to the center.
+
+The music pass came after the hour. The four original scores are unchanged. The new recordings use a sampled Yamaha C5 grand in Sugar Water and Cosmic Web, a Spanish classical guitar in the tide pool and a sampled drum kit in all four pieces. The bass and kick land together, and the guitar strings sound a few milliseconds apart.
+
 ## Play
 
-Download the standalone Mac app from [GitHub Releases](https://github.com/armantark/gray-goo/releases/latest). The [browser version](https://gray-goo.tarkavor.chatgpt.site) is public and requires no login, but it still runs the 2026-09-05 release, before the tech demo below. The Mac app is ad-hoc signed and is not notarized; macOS can require **Privacy & Security → Open Anyway** after the first launch attempt.
+Download the standalone Mac app from [GitHub Releases](https://github.com/armantark/gray-goo/releases/latest). The [browser version](https://gray-goo.tarkavor.chatgpt.site) is public and requires no login. The Mac app is ad-hoc signed and is not notarized; macOS can require **Privacy & Security → Open Anyway** after the first launch attempt.
 
-For a local build, open `builds/Gray Goo.app` after exporting. Press Escape and choose **Play tour** to see all four scenes. Move or click to take over where the tour is playing. The browser title screen also has a **Play tour** button.
+On Mac, press Escape and choose **Play tour** to see all four scenes. Move or click to take over where the tour is playing. The browser title screen also has a **Play tour** button.
 
 To start at a particular size, press Escape, pick a tier, then click a scene. Each picture shows the actual starting view. A selection starts a fresh run. Resume keeps your current one.
 
@@ -181,9 +192,14 @@ python3 scripts/web_build.py serve
 
 Open http://127.0.0.1:8064/ and press Play. The export compresses WebAssembly and game data in place. Godot’s preloader decompresses them in the browser, so ordinary static servers work without custom response headers.
 
-Each level has its own original jazz-band piece, written in LilyPond under `assets/source/music/`. Sugar Water plays a bright samba-jazz, the tide pool an upbeat bossa nova, the skatepark a soul-jazz boogaloo blues, and Cosmic Web a medium-up swing. The band is flute, trumpet, trombone, saxophones, piano, Rhodes, Hammond organ, guitars, mallets, drums and Latin percussion. MuseScore 4 renders it with Muse Sounds, and the free Larry Seyer Upright Acoustic Bass (Pianobook, SFZ) plays the upright bass through a small sample player. Each Ogg plays its intro once, then loops from its first rehearsal mark without an audible seam. The mute setting remains in effect when scenes change.
+Each level has its own original jazz-band piece, written in LilyPond under `assets/source/music/`. Sugar Water plays a bright samba-jazz, the tide pool an upbeat bossa nova, the skatepark a soul-jazz boogaloo blues, and Cosmic Web a medium-up swing. The band is flute, trumpet, trombone, saxophones, piano, Rhodes, Hammond organ, guitars, mallets, drums and Latin percussion. MuseScore 4 renders the ensemble with Muse Sounds. The rhythm section also uses FreePats instruments and the Larry Seyer Upright Acoustic Bass (Pianobook, SFZ). Each Ogg plays its intro once, then loops from its first rehearsal mark without an audible seam. The mute setting remains in effect when scenes change.
 
-Rebuild the music with MuseScore 4, Muse Sounds, LilyPond, sox and FFmpeg installed, and with the bass library unpacked under `.tooling/upright-bass/`:
+The app and the browser build include the instrument credits. To render the music, open Muse Hub and make sure the Muse Sounds libraries are installed. The build also needs LilyPond, MuseScore 4, FluidSynth, SoX and FFmpeg. Put the three SF2 files in `.tooling/banks/` and unpack the upright bass under `.tooling/upright-bass/sfz/`.
+
+- [Salamander Grand Piano](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html) · `SalamanderGrandPiano-V3+20200602.sf2`
+- [MuldjordKit](https://freepats.zenvoid.org/Percussion/acoustic-drum-kit.html) · `MuldjordKit 20201018.sf2`
+- [Spanish classical guitar](https://freepats.zenvoid.org/Guitar/acoustic-guitar.html) · `SpanishClassicalGuitar-20190618.sf2`
+- [Larry Seyer Upright Acoustic Bass](https://www.pianobook.co.uk/packs/larry-seyer-upright-acoustic-bass/) · SFZ Format Ver 1.0
 
 ```sh
 uv run scripts/build_music.py
@@ -195,4 +211,4 @@ Sugar Water also has a wordless sing-along part for baritone, `assets/source/mus
 uv run scripts/build_voice_guide.py
 ```
 
-Godot’s license and third-party notices are included under `licenses/` and in both exports. All models, textures, sound effects, and music were generated for this project; the music uses sampled instruments from Muse Sounds and the Larry Seyer upright bass. The project is shelved after this release.
+Godot’s license, third-party notices and [music credits](licenses/Music.txt) are included under `licenses/` and in both exports.

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="Eat, grow, and explore four worlds in Gray Goo.">
-  <title>Gray Goo</title>
+  <meta name="description" content="Gray Goo · GPT-6.3 Astra tech demo. Play in a desktop browser or take over the tour at any point.">
+  <title>Gray Goo · GPT-6.3 Astra tech demo</title>
   <style>
     :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #0b1622; color: #f3eee0; }
     body { margin: 0; overflow: hidden; }
@@ -28,6 +28,10 @@
       font: inherit; font-weight: 750; background: #ffdb64; color: #083448; box-shadow: 0 .15em #083448;
     }
     #tour { background: #fff8de; }
+    #release {
+      display: inline-block; margin-top: 1.4em; color: #fff8db; font-size: clamp(14px, 1.1vw, 20px);
+      font-weight: 600; text-underline-offset: .2em; text-shadow: 0 1px 3px #042338;
+    }
     button:hover { transform: translateY(-2px); filter: brightness(1.08); }
     button:active { transform: translateY(.14em); box-shadow: none; }
     button:focus-visible { outline: 3px solid white; outline-offset: 6px; }
@@ -54,6 +58,7 @@
         <button id="play" type="button">Play</button>
         <button id="tour" type="button">Play tour</button>
       </div>
+      <a id="release" href="https://github.com/armantark/gray-goo/releases/tag/release-2026-12-12" target="_blank" rel="noopener">GPT-6.3 Astra tech demo</a>
       <progress id="progress" hidden aria-label="Loading game"></progress>
       <p id="notice" role="status"></p>
     </main>

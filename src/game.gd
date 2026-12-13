@@ -40,6 +40,7 @@ var _closing := false
 var _highlighted_target: Food
 
 func _ready() -> void:
+	get_window().title = "Gray Goo · GPT-6.3 Astra tech demo"
 	get_tree().auto_accept_quit = false
 	_install_controls()
 	hud = GameHUD.new()
