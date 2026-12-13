@@ -9,7 +9,6 @@ extends RefCounted
 # sucrose, the milestone among them. Water diffuses in from the rim: beside the sugar it circles as
 # its hydration shell, far from it it only jostles.
 
-const Geometry = preload("res://src/levels/atomic_cosmic_geometry.gd")
 const Drop = preload("res://src/levels/sugar_drop.gd")
 const NUCLEON_RADIUS := 0.18
 # A new atom's nucleons stand this many times farther apart than in a settled nucleus, so each
@@ -511,7 +510,7 @@ func _fill_atom(atom: Food, protons: int, neutrons: int, spacing: float = 1.0) -
 	atom.set_meta("electrons", protons)
 	var nucleus := _whole(Vector2.ZERO, _nucleus_reach(protons + neutrons, spacing), ELEMENTS[protons] + " nucleus", 2, atom)
 	_fill_nucleus(nucleus, protons, neutrons, atom, spacing)
-	_add_electrons(atom, protons, atom.radius)
+	_rings(atom, protons, true)
 	atom.part_consumed.connect(_atom_changed.bind(atom))
 
 # The footprint is the packed nucleons it draws, so a hydrogen nucleus is as large as its one proton.
@@ -587,23 +586,48 @@ func _new_atom(atom: Food, protons: int, neutrons: int) -> void:
 	for nucleon in nucleus.parts:
 		_bind_quarks(nucleon, 3, _gluons.size())
 
-func _add_electrons(atom: Food, count: int, atom_radius: float) -> void:
-	var shells := _rings(atom, count, atom_radius)
+# Only a loose atom has individually edible electrons. A settled atom draws its entire
+# shell in one pass, with the same occupancy and angular speeds as the loose ones.
+func _rings(atom: Food, count: int, loose: bool = false) -> void:
+	var shells: Array[Vector2] = [Vector2(atom.radius * (0.58 if count > 2 else 1.0), mini(count, 2))]
+	if count > 2:
+		shells.append(Vector2(atom.radius, count - 2))
 	for shell in range(shells.size()):
+		var radius := shells[shell].x
+		var speed := 0.65 + shell * 0.2
+		var tilt := Vector2.from_angle(atom.position.x + atom.position.z + shell * 1.6) * (0.09 if loose else 0.27)
+		var ring := _orbit_path(radius, tilt)
+		atom.visual.add_child(ring)
+		if not loose:
+			ring.material_override.set_shader_parameter("electrons", shells[shell].y)
+			ring.material_override.set_shader_parameter("speed", speed)
+			continue
 		for index in range(shells[shell].y):
 			var phase: float = TAU * index / shells[shell].y + shell * 0.4
-			var electron := _food("electron", Vector2.from_angle(phase) * shells[shell].x,
+			var electron := _food("electron", Vector2.from_angle(phase) * radius,
 				0.065, "Orbital electron", 0, atom, 0.1)
-			_orbits.append({"food": electron, "radius": shells[shell].x, "phase": phase, "speed": 0.65 + shell * 0.2})
+			_orbits.append({"food": electron, "radius": radius, "phase": phase, "speed": speed,
+				"ring": ring, "tilt": tilt, "slot": &"first" if index == 0 else &"second"})
 
-# Draws the atom's electron shells and returns each as (orbit radius, electrons).
-func _rings(atom: Food, count: int, atom_radius: float) -> Array[Vector2]:
-	var shells: Array[Vector2] = [Vector2(atom_radius * (0.58 if count > 2 else 1.0), mini(count, 2))]
-	if count > 2:
-		shells.append(Vector2(atom_radius, count - 2))
-	for shell in shells:
-		Geometry.ring(atom.visual, shell.x, Color("7793a1"), 0.15).name = "ElectronShellRing"
-	return shells
+func _orbit_path(radius: float, tilt: Vector2) -> MeshInstance3D:
+	var mesh := ImmediateMesh.new()
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for index in 97:
+		var angle := TAU * index / 96.0
+		var point := Vector2.from_angle(angle) * radius
+		for side in [-1.0, 1.0]:
+			var p: Vector2 = point * (1.0 + 0.09 * side)
+			mesh.surface_set_uv(Vector2(angle, side))
+			mesh.surface_add_vertex(Vector3(p.x, 0.165 + tilt.dot(p), p.y))
+	mesh.surface_end()
+	var ring := MeshInstance3D.new()
+	ring.name = "ElectronShellRing"
+	ring.mesh = mesh
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://shaders/sugar_orbit.gdshader")
+	ring.material_override = material
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return ring
 
 func _nucleus_changed(part: Food, nucleus: Food, atom: Food) -> void:
 	if part.get_meta("proton", false):
@@ -626,11 +650,30 @@ func _nucleus_changed(part: Food, nucleus: Food, atom: Food) -> void:
 # Quarks sit inside their nucleon's outline, so a nucleon draws no wider than its footprint.
 func _bind_quarks(nucleon: Food, count: int, phase: int) -> void:
 	nucleon.collect_when_empty = true
+	# A free nucleon depicts its own quarks. Here the actual edible trio must show through.
+	var shell := SphereMesh.new()
+	shell.radius = NUCLEON_RADIUS
+	shell.height = NUCLEON_RADIUS * 2.0
+	shell.radial_segments = 24
+	shell.rings = 12
+	var membrane := MeshInstance3D.new()
+	membrane.mesh = shell
+	membrane.position.y = NUCLEON_RADIUS
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://shaders/sugar_binding.gdshader")
+	material.set_shader_parameter("pigment", nucleon.pigment)
+	membrane.material_override = material
+	membrane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	nucleon.visual.free()
+	nucleon.visual = membrane
+	nucleon.add_child(membrane)
 	for index in range(count):
 		var at := Vector2.from_angle(TAU * index / count) * 0.1
 		var quark := _food("quark", at, 0.075, "Bound quark", 0, nucleon)
+		quark.visual.position.y = 0.075
 		quark.rename("Bound quark", Color(["ed7169", "77bba0", "719ed6"][index % 3]))
 	var gluon := _food("gluon", Vector2.ZERO, 0.06, "Binding gluon", 0, nucleon)
+	gluon.visual.position.y = 0.12
 	_gluons.append({"food": gluon, "phase": float(phase)})
 	nucleon.part_consumed.connect(_collapse_nucleon.bind(nucleon))
 
@@ -697,7 +740,7 @@ func _light_atom(atom: Food, protons: int, neutrons: int) -> void:
 	atom.set_meta("protons", protons)
 	atom.volume = _growth(atom.radius)
 	atom.collect_when_empty = false
-	_rings(atom, protons, atom.radius)
+	_rings(atom, protons)
 	for kind in ["proton", "neutron"]:
 		var transforms: Array[Transform3D] = []
 		for index in range(protons + neutrons):
@@ -764,16 +807,21 @@ func step(delta: float) -> void:
 	_update_detail()
 
 func _step_orbits(delta: float) -> void:
-	for orbit in _orbits:
+	for index in range(_orbits.size() - 1, -1, -1):
+		var orbit := _orbits[index]
 		var electron: Food = orbit.food
-		if not is_instance_valid(electron) or not electron.active:
+		var material: ShaderMaterial = orbit.ring.material_override
+		if not electron.active or electron.detail_hidden:
+			material.set_shader_parameter(orbit.slot, -1.0)
+			_orbits.remove_at(index)
 			continue
 		orbit.phase += delta * float(orbit.speed)
 		var at := electron.position
 		at.x = cos(orbit.phase) * float(orbit.radius)
 		at.z = sin(orbit.phase) * float(orbit.radius)
 		electron.position = at
-
+		electron.visual.position.y = orbit.tilt.dot(Vector2(at.x, at.z)) + (electron.radius if electron.simple else 0.0)
+		material.set_shader_parameter(orbit.slot, orbit.phase)
 
 func _update_detail() -> void:
 	if _detail_tier == world.current_tier:
