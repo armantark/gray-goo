@@ -311,6 +311,7 @@ const BACKDROP := [
 
 var world: GameWorld
 var drop: Drop
+var _atom_mesh := SphereMesh.new()
 var _orbits: Array[Dictionary] = []
 var _gluons: Array[Dictionary] = []
 var _background: Array[Node3D] = []
@@ -344,6 +345,10 @@ func build(scene_world: GameWorld) -> void:
 	drop = Drop.new()
 	world.add_child(drop)
 	drop.build(world, RAY_ENTRY, TRACKS)
+	_atom_mesh.radius = 1.0
+	_atom_mesh.height = 2.0
+	_atom_mesh.radial_segments = 32
+	_atom_mesh.rings = 16
 	var shower := "The gamma ray's shower strewed its particles along the tracks."
 	var reason := "Atoms condense past the ends of the shower's tracks, lightest nearest."
 	var split := "The gamma ray split the water it crossed into small molecules."
@@ -434,7 +439,8 @@ func _solid(molecule: Food, atoms: Array, spacing: float, hydrogen: float) -> vo
 # sways only a little around its place, so two walls placed a goo's width apart stay that far apart.
 func _floating(molecule: Food, atoms: Array, spacing: float, hydrogen: float) -> void:
 	_solid(molecule, atoms, spacing, hydrogen)
-	_add_drift(molecule, 0.15 if spacing == SUGAR_SPACING else 0.1, 0.012)
+	var sugar := spacing == SUGAR_SPACING
+	_add_drift(molecule, 0.15 if sugar else 0.1, 0.012, 0.21 if sugar else 0.1)
 
 func _build_sucrose(molecule: Food) -> void:
 	molecule.milestone = true
@@ -447,16 +453,18 @@ func _sugar_half(glucose: bool) -> Array:
 	var bridge: Vector2 = whole[14][0]
 	var atoms := whole.filter(func(atom: Array) -> bool: return (atom[0].x < 0.5) == glucose)
 	if glucose:
-		atoms.append([bridge + Vector2(1.75, 0.0), 1])
+		atoms.append([bridge + Vector2(1.75, 0.0), 1, 0.75])
 	else:
-		atoms.append_array([[bridge - Vector2(0.3, 0.0), 8], [bridge - Vector2(2.05, 0.0), 1]])
+		atoms.append_array([[bridge - Vector2(0.3, 0.0), 8, 0.0], [bridge - Vector2(2.05, 0.0), 1, 0.75]])
 	var center := Vector2.ZERO
 	for atom in atoms:
 		center += atom[0] / atoms.size()
-	return atoms.map(func(atom: Array) -> Array: return [atom[0] - center, atom[1]])
+	for atom in atoms:
+		atom[0] -= center
+	return atoms
 
-# [at, protons] for each of sucrose's atoms: a six-ring and a five-ring joined by one oxygen, with
-# their hydroxyl groups and hydrogens.
+# [at, protons, height in hydrogen radii] for the puckered rings and their side groups.
+# The six-ring has two ends lifted in opposite directions, the five-ring a single flap.
 func _sucrose_atoms() -> Array:
 	var sites: Array[Vector2] = []
 	for index in range(6):
@@ -464,16 +472,19 @@ func _sucrose_atoms() -> Array:
 	for index in range(5):
 		sites.append(Vector2(6.6, 0) + Vector2.from_angle(PI + index * TAU / 5) * 4.3)
 	sites.append_array([sites[2] + Vector2(-2.8, 3.7), sites[7] + Vector2(1, -4.5), sites[9] + Vector2(4.3, 0.5)])
+	var rise := [-0.46, 0.0, 0.0, 0.46, 0.0, 0.0, 0.0, 0.04, 0.0, -0.46, 0.0, 0.78, -0.7, 0.4]
 	var atoms := []
 	for index in range(14):
-		atoms.append([sites[index], 8 if index in [5, 10] else 6])
-	atoms.append([(sites[0] + sites[6]) * 0.5, 8])
+		atoms.append([sites[index], 8 if index in [5, 10] else 6, rise[index]])
+	atoms.append([(sites[0] + sites[6]) * 0.5, 8, 0.0])
 	for index in [1, 3, 4, 8, 9, 11, 12, 13]:
-		atoms.append([sites[index] + sites[index].normalized() * 2.4, 8])
+		var lift := 0.77 if index in [1, 4, 8, 12] else -0.66
+		atoms.append([sites[index] + sites[index].normalized() * 2.4, 8, rise[index] + lift])
 	for index in range(15, 23):
-		atoms.append([atoms[index][0] + atoms[index][0].normalized() * 1.75, 1])
+		atoms.append([atoms[index][0] + atoms[index][0].normalized() * 1.75, 1, atoms[index][2] + 0.81])
 	for index in [0, 1, 2, 3, 4, 7, 8, 9, 11, 11, 12, 12, 13, 13]:
-		atoms.append([atoms[index][0] + Vector2.from_angle(atoms.size() * 2.39996) * 1.85, 1])
+		var lift := 1.59 if atoms.size() % 2 else -0.62
+		atoms.append([sites[index] + Vector2.from_angle(atoms.size() * 2.39996) * 1.85, 1, rise[index] + lift])
 	return atoms
 
 # One sphere per atom, carbon and oxygen larger than hydrogen. A batched copy draws the sugar in
@@ -482,17 +493,18 @@ func _space_filling(atoms: Array, spacing: float, hydrogen: float, batched: bool
 	var model := Node3D.new()
 	for protons in [1, 6, 8]:
 		var size := hydrogen if protons == 1 else hydrogen * 1.5
-		var sphere := SphereMesh.new()
-		sphere.radius = size
-		sphere.height = size * 2.0
+		var basis := Basis.IDENTITY.scaled(Vector3.ONE * size)
 		var transforms: Array[Transform3D] = []
 		for atom in atoms:
 			if atom[1] == protons:
-				transforms.append(Transform3D(Basis.IDENTITY, Vector3(atom[0].x * spacing, size, atom[0].y * spacing)))
+				var y: float = size + (atom[2] * hydrogen if atom.size() == 3 else 0.0)
+				transforms.append(Transform3D(basis, Vector3(atom[0].x * spacing, y, atom[0].y * spacing)))
+		if transforms.is_empty():
+			continue
 		if batched:
 			var batch := MultiMesh.new()
 			batch.transform_format = MultiMesh.TRANSFORM_3D
-			batch.mesh = sphere
+			batch.mesh = _atom_mesh
 			batch.instance_count = transforms.size()
 			for index in range(transforms.size()):
 				batch.set_instance_transform(index, transforms[index])
@@ -502,7 +514,7 @@ func _space_filling(atoms: Array, spacing: float, hydrogen: float, batched: bool
 			model.add_child(node)
 			continue
 		for transform in transforms:
-			var ball := Art.mesh_node(sphere, Color(COLORS[protons]))
+			var ball := Art.mesh_node(_atom_mesh, Color(COLORS[protons]))
 			model.add_child(ball)
 			ball.transform = transform
 	return model
@@ -653,13 +665,9 @@ func _nucleus_changed(part: Food, nucleus: Food, atom: Food) -> void:
 func _bind_quarks(nucleon: Food, count: int, phase: int) -> void:
 	nucleon.collect_when_empty = true
 	# A free nucleon depicts its own quarks. Here the actual edible trio must show through.
-	var shell := SphereMesh.new()
-	shell.radius = NUCLEON_RADIUS
-	shell.height = NUCLEON_RADIUS * 2.0
-	shell.radial_segments = 24
-	shell.rings = 12
 	var membrane := MeshInstance3D.new()
-	membrane.mesh = shell
+	membrane.mesh = _atom_mesh
+	membrane.scale = Vector3.ONE * NUCLEON_RADIUS
 	membrane.position.y = NUCLEON_RADIUS
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://shaders/sugar_binding.gdshader")
@@ -906,7 +914,6 @@ func _atom_changed(_part: Food, atom: Food) -> void:
 # Each drifting object sways on its own phase, taken from where it was placed.
 func _add_drift(food: Food, amplitude: float, spin: float, tilt: float = 0.0) -> void:
 	var home := food.position
-	home.y += food.radius * tilt * 1.6
 	var phase := fposmod(home.x * 0.37 + home.z * 0.73, TAU)
 	_drifters.append({"food": food, "home": home, "phase": phase,
 		"amplitude": amplitude, "spin": spin * sin(phase * 3.0), "tilt": tilt, "yaw": food.rotation.y})
@@ -921,6 +928,8 @@ func _step_drifters() -> void:
 		var phase: float = entry.phase
 		var eddy := Vector3(sin(time * 0.17 + phase) - sin(phase), 0,
 			cos(time * 0.13 + phase) - cos(phase)) * float(entry.amplitude)
-		var angles := Vector3(sin(time * 0.09 + phase) * float(entry.tilt),
-			float(entry.yaw) + time * float(entry.spin), cos(time * 0.07 + phase) * float(entry.tilt))
-		food.transform = Transform3D(Basis.from_euler(angles).scaled(food.scale), entry.home + current + eddy)
+		var yaw := float(entry.yaw) + time * float(entry.spin)
+		food.transform = Transform3D(Basis(Vector3.UP, yaw).scaled(food.scale), entry.home + current + eddy)
+		# Rock the molecule about its own axes without tilting its collision footprint.
+		if entry.tilt > 0.0:
+			food.visual.rotation = Vector3(sin(time * 0.35 + phase), 0, cos(time * 0.29 + phase)) * float(entry.tilt)

@@ -46,7 +46,7 @@ func _ribbon(points: Array, width: float, closed: bool = false) -> void:
 	for index in segments + 1:
 		var distance := length * index / segments
 		var frame := curve.sample_baked_with_rotation(distance)
-		var extent := width if closed else width * (1.0 - smoothstep(0.72, 1.0, distance / length))
+		var extent := width if closed or points.size() == 2 else width * (1.0 - smoothstep(0.72, 1.0, distance / length))
 		for side in [-1.0, 1.0]:
 			var point: Vector2 = frame.origin + frame.y * extent * side
 			mesh.surface_set_uv(Vector2(distance, side))
@@ -71,15 +71,15 @@ func _suspension(vertex: Vector2) -> void:
 		Vector4(-47.8, -3.3, 29.9, 0.85), Vector4(-46.6, -5.2, 26.2, 1.08),
 		Vector4(-41.5, -4.2, 29.9, 0.56), Vector4(-43.1, -6.9, 25.65, 0.38),
 	]
-	for index in 350:
+	for index in 265:
 		var place := _world.field.position + Vector2(rng.randf(), rng.randf()) * _world.field.size
 		if place.distance_squared_to(vertex) > 64.0:
 			molecules.append(Vector4(place.x, -rng.randf_range(5.0, 10.5), place.y, rng.randf_range(0.65, 2.3)))
 	var sphere := SphereMesh.new()
 	sphere.radius = 1.0
 	sphere.height = 2.0
-	sphere.radial_segments = 16
-	sphere.rings = 8
+	sphere.radial_segments = 20
+	sphere.rings = 9
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.use_custom_data = true
@@ -89,7 +89,7 @@ func _suspension(vertex: Vector2) -> void:
 	for row in molecules:
 		var orientation := Basis.from_euler(Vector3(rng.randf_range(-0.8, 0.8), rng.randf() * TAU, rng.randf_range(-0.8, 0.8)))
 		var center := Vector3(row.x, row.y, row.z)
-		var flow := Color(rng.randf() * TAU, row.w * 0.24, rng.randf_range(0.10, 0.24))
+		var flow := Color(rng.randf() * TAU, row.w * 0.24, rng.randf_range(0.08, 0.20))
 		for side in [0, -1, 1]:
 			var offset := Vector3(1.05 * side, 0, 0.81 if side else 0.0)
 			var size := row.w * (0.62 if side else 1.0)
