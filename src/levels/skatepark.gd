@@ -38,7 +38,7 @@ const RIDER_FIGURE := 0.98
 # [kind, at, turn in degrees, size]
 const PLACED := [
 	# The milestone: the big vert quarter pipe on the bowl's west lip, facing east into it.
-	["big_pipe", Vector2(-16.0, -4.0), 0, 4.8],
+	["big_pipe", Vector2(-16.0, -4.0), 180, 4.8],
 	# Litter the wind left in the bowl: a drift in each half of the south gutter, a few pieces in
 	# the west gutter where the goo starts, and strays along the rest of the gutter.
 	["cap", Vector2(16.2, 3.9), 30, 0.18],
@@ -180,7 +180,7 @@ const PLACED := [
 	# The north fence: a small quarter pipe in the lawn's corner, a low ledge rail, two quarter pipes
 	# facing the bowl with a flat rail and a bench between them, and boards and gear dropped on the
 	# way in. A bench and its can look over the north coping.
-	["pipe", Vector2(-39.5, -39.8), 30, 2.9],
+	["pipe", Vector2(-39.5, -39.8), 135, 2.9],
 	["rail", Vector2(-26.0, -38.5), 350, 2.4],
 	["bench", Vector2(0.6, -38.8), 10, 1.8],
 	["trash_can", Vector2(6.8, -40.9), 0, 1.15],
@@ -190,16 +190,16 @@ const PLACED := [
 	["rail", Vector2(27.6, -26.6), 25, 2.2],
 	["water_bottle", Vector2(6.1, -28.6), 0, 0.5],
 	["helmet", Vector2(26.4, -31.6), 250, 0.7],
-	["pipe", Vector2(-9.5, -36.5), 270, 3.3],
+	["pipe", Vector2(-9.5, -36.5), 90, 3.3],
 	["rail", Vector2(10.5, -33.2), 12, 3.0],
-	["pipe", Vector2(29.8, -37.2), 255, 3.7],
+	["pipe", Vector2(29.8, -37.2), 75, 3.7],
 	["board", Vector2(-1.5, -30.0), 200, 1.25],
 	["board", Vector2(21.2, -29.1), 340, 1.2],
 	["shoe", Vector2(-14.1, -29.4), 110, 0.6],
 	["helmet", Vector2(3.1, -35.4), 30, 0.7],
 	["water_bottle", Vector2(37.9, -30.8), 0, 0.5],
 	# The north-east corner: a quarter pipe angled at the bowl under a shade tree.
-	["pipe", Vector2(39.8, -26.4), 200, 3.2],
+	["pipe", Vector2(39.8, -26.4), 20, 3.2],
 	["tree", Vector2(43.6, -39.2), 70, 4.3],
 	# The east deck by the gate: one bench looking west over the bowl, its can, and a rider's
 	# scattered gear.
@@ -232,8 +232,8 @@ const PLACED := [
 	["rail", Vector2(-23.4, 31.9), 18, 2.6],
 	["rail", Vector2(-1.2, 39.4), 356, 3.2],
 	["rail", Vector2(18.3, 33.6), 334, 2.9],
-	["pipe", Vector2(-35.6, 31.2), 15, 3.4],
-	["pipe", Vector2(40.5, 28.8), 190, 3.5],
+	["pipe", Vector2(-35.6, 31.2), 195, 3.4],
+	["pipe", Vector2(40.5, 28.8), 350, 3.5],
 	["board", Vector2(-13.2, 30.8), 80, 1.25],
 	["bench", Vector2(-11.4, 43.1), 175, 2.0],
 	["trash_can", Vector2(-3.2, 44.6), 0, 1.0],
@@ -365,10 +365,10 @@ func build(world: GameWorld) -> void:
 		"big_pipe": {"model": "ramp", "label": "Big vert quarter pipe", "tier": 4, "density": 0.336, "whole": _bowl,
 			"reason": "The park's biggest quarter pipe stands on the bowl's west lip, where skaters drop in.",
 			"fit": 1.25, "build": func(pipe: Food) -> void: pipe.milestone = true},
-		"cap": {"model": "bottle_cap", "label": "Bottle cap", "tier": 0, "density": 0.94, "whole": _bowl, "reason": litter},
+		"cap": {"model": "bottle_cap", "label": "Bottle cap", "tier": 0, "density": 0.94, "whole": _bowl, "reason": litter, "build": _rest_flat},
 		"pebble": {"model": "pebble", "label": "Pebble", "tier": 0, "density": 0.94, "whole": _bowl, "reason": litter},
 		"bolt": {"model": "bolt", "label": "Bolt", "tier": 0, "density": 0.94, "whole": _bowl, "reason": hardware},
-		"bearing": {"model": "bearing", "label": "Bearing", "tier": 0, "density": 0.94, "whole": _bowl, "reason": hardware},
+		"bearing": {"model": "bearing", "label": "Bearing", "tier": 0, "density": 0.94, "whole": _bowl, "reason": hardware, "build": _rest_flat},
 		"grit": {"model": "pebble", "label": "Pebble", "tier": 0, "density": 0.94, "whole": _bowl,
 			"reason": "The service carts track grit in from the street along the lane."},
 		"dropped_cap": {"model": "bottle_cap", "label": "Bottle cap", "tier": 0, "density": 0.94, "whole": _bowl,
@@ -526,6 +526,8 @@ func _build_spawns() -> void:
 func _roll(mover: Dictionary, delta: float, friction: float, wind: float) -> Vector2:
 	var velocity: Vector2 = mover.get("velocity", (BOWL - mover.from).normalized() * 4.0)
 	var gradient := _slope(mover.at)
+	if mover.food.model_name == "bottle_cap":
+		_rest_flat(mover.food)
 	velocity -= gradient * 9.8 / (1.0 + gradient.length_squared()) * delta
 	velocity.y += wind * delta
 	velocity *= exp(-delta * friction)
@@ -731,9 +733,17 @@ func _spin_wheels(board: Food, distance: float) -> void:
 
 func _align_to_ground(food: Food) -> void:
 	var at := food.global_position
-	var dx := ground_height(at + Vector3(0.1, 0, 0)) - ground_height(at - Vector3(0.1, 0, 0))
-	var dz := ground_height(at + Vector3(0, 0, 0.1)) - ground_height(at - Vector3(0, 0, 0.1))
-	var up := Vector3(-dx, 0.2, -dz).normalized()
+	var up := _normal(at)
 	var forward := Vector3(cos(food.rotation.y), 0, -sin(food.rotation.y))
 	var side := forward.cross(up).normalized()
 	food.basis = Basis(up.cross(side).normalized(), up, side)
+
+# A bearing is thinner than the change in height across it on the steepest bank.
+# Keep the outline above the triangulated surface without moving the pickup.
+func _rest_flat(food: Food) -> void:
+	food.visual.quaternion = Quaternion(Vector3.UP, food.basis.inverse() * _normal(food.position))
+	food.visual.position.y = 0.018
+
+func _normal(at: Vector3) -> Vector3:
+	var gradient := _slope(Vector2(at.x, at.z))
+	return Vector3(-gradient.x, 1.0, -gradient.y).normalized()
