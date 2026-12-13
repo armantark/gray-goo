@@ -268,6 +268,7 @@ var _spinning: Array[Food] = []
 var _detail_tier := 0
 var _stellar_materials: Dictionary[String, ShaderMaterial] = {}
 var _dust := ShaderMaterial.new()
+var _arm_cloud: ArrayMesh
 static var _turbulence: ImageTexture
 
 func definition() -> Dictionary:
@@ -299,6 +300,7 @@ func build(world: GameWorld) -> void:
 		_turbulence = ImageTexture.create_from_image(image)
 	_dust.shader = preload("res://shaders/cosmic_dust.gdshader")
 	_dust.set_shader_parameter("turbulence", _turbulence)
+	_arm_cloud = _spiral_cloud()
 	_web = Node3D.new()
 	_web.name = "The filaments of the cosmic web"
 	world.add_child(_web)
@@ -362,15 +364,19 @@ func _illuminate(visual: Node3D, model: String) -> void:
 			# Turn the disk around its center so the horizon stays over the same contact point.
 			body.rotation.x = -0.65
 
-# Each filament has a spine with two thinner streams at different depths. They
-# separate in the voids and fall together again at the galaxy clusters.
-func _filament(points: Array, width: float) -> void:
+func _curve(points: Array) -> PackedVector2Array:
 	var line := PackedVector2Array()
 	for index in points.size() - 1:
 		for step in 12:
 			line.append(points[index].cubic_interpolate(points[index + 1], points[maxi(index - 1, 0)],
 				points[mini(index + 2, points.size() - 1)], step / 12.0))
 	line.append(points[-1])
+	return line
+
+# Each filament has a spine with two thinner streams at different depths. They
+# separate in the voids and fall together again at the galaxy clusters.
+func _filament(points: Array, width: float) -> void:
+	var line := _curve(points)
 	var streams := SurfaceTool.new()
 	streams.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var distance := 0.0
@@ -400,9 +406,31 @@ func _filament(points: Array, width: float) -> void:
 					streams.add_index(base + offset)
 	_web.add_child(_cloud(streams.commit(), _dust))
 
-func _glow(parent: Node3D, size: float, color: Color) -> void:
+# The inner dust lane runs out of the bulge, then follows the arm's outer stars.
+# Keep it on the removable arm so each bite leaves a gap all the way to the core.
+func _spiral_cloud() -> ArrayMesh:
+	var line := _curve([Vector2(-0.08, -0.05), Vector2(0.08, -0.31), Vector2(0.44, -0.37),
+		Vector2(0.75, -0.13), Vector2(0.86, 0.31), Vector2(0.8, 0.78)])
+	var cloud := SurfaceTool.new()
+	cloud.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var dust: ShaderMaterial = _dust.duplicate()
+	dust.set_shader_parameter("spiral", true)
+	cloud.set_material(dust)
+	for index in line.size():
+		var t := float(index) / (line.size() - 1)
+		var along := (line[mini(index + 1, line.size() - 1)] - line[maxi(index - 1, 0)]).normalized()
+		var breadth := 0.14 + 0.31 * sin(t * PI)
+		for edge in [-1.0, 1.0]:
+			var point: Vector2 = line[index] + along.orthogonal() * breadth * edge
+			cloud.set_normal(Vector3.UP)
+			cloud.set_uv(Vector2(4.5 * t, edge))
+			cloud.set_uv2(Vector2(1.0 - t, 2.0 * (1.0 - smoothstep(0.76, 1.0, t))))
+			cloud.add_vertex(Vector3(point.x, -0.08 + 0.055 * sin(8.0 * t + edge), point.y))
+	return cloud.commit()
+
+func _glow(parent: Node3D, size: float, color: Color, aspect: float = 1.0) -> void:
 	var plane := PlaneMesh.new()
-	plane.size = Vector2.ONE * size
+	plane.size = Vector2(size, size * aspect)
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://shaders/star_halo.gdshader")
 	material.set_shader_parameter("color", color)
@@ -412,7 +440,7 @@ func _glow(parent: Node3D, size: float, color: Color) -> void:
 	parent.add_child(glow)
 	glow.position.y = -0.2
 
-func _cloud(mesh: Mesh, material: ShaderMaterial) -> MeshInstance3D:
+func _cloud(mesh: Mesh, material: ShaderMaterial = null) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
 	node.material_override = material
@@ -462,6 +490,9 @@ func _spiral(galaxy: Food, kind: String) -> void:
 		var arm := _part("galaxy_arm", galaxy, Vector2.ZERO, size * 0.91, 0.001, "Spiral arm", 2, index * 120.0)
 		arm.visual.scale /= ARM_FIT
 		arm.height /= ARM_FIT
+		var dust := _cloud(_arm_cloud)
+		dust.scale *= float(Art.manifest().galaxy_arm.radius)
+		arm.visual.add_child(dust)
 		_nonblocking(arm)
 		if kind != "spiral":
 			_arm_stars(arm, arm.radius / ARM_FIT, ARMS[index])
@@ -500,6 +531,20 @@ func _nonblocking(food: Food) -> void:
 	food.collider_radius = 0.0
 	food.collision_layer = 0
 	food.collision_mask = 0
+	_gas(food)
+
+func _gas(food: Food) -> void:
+	var radius := float(Art.manifest()[food.model_name].radius)
+	match food.model_name:
+		"elliptical_galaxy":
+			for body: MeshInstance3D in food.visual.find_children("*", "MeshInstance3D", true, false):
+				body.get_active_material(0).set_shader_parameter("ellipse", Vector2(radius, 0.6 * radius))
+		"nebula":
+			_glow(food.visual, radius * 2.4, Color("be855b"), 0.57)
+		"dwarf_galaxy":
+			_glow(food.visual, radius * 2.3, Color("759bbe"), 0.75)
+		"galaxy_group":
+			_glow(food.visual, radius * 2.1, Color("68768a"), 0.82)
 
 func _spiral_changed(part: Food, galaxy: Food) -> void:
 	if part.model_name != "galaxy_arm":
@@ -517,7 +562,7 @@ func _build_spawns() -> void:
 			"from": stretch, "sizes": Vector2(0.16, 0.3), "tiers": Vector2i(0, 1),
 			"rate": 0.45, "limit": 4, "lifetime": 18.0, "move": _cross})
 		_world.spawn({"kind": {"model": "nebula", "label": "Infalling gas cloud", "tier": 1, "density": 0.35,
-				"whole": _web, "reason": "Gas flows in along the filaments of the web."},
+				"whole": _web, "reason": "Gas flows in along the filaments of the web.", "build": _gas},
 			"from": stretch, "sizes": Vector2(0.7, 1.0), "tiers": Vector2i(1, 2),
 			"rate": 0.25, "limit": 2, "lifetime": 40.0, "move": _infall})
 	# Streams start past the field's edge, where the filaments run on out of the level, so a mover
@@ -525,19 +570,19 @@ func _build_spawns() -> void:
 	for path in [[Vector2(-192, 44), Vector2(-132, 30), WEST], [Vector2(192, -64), Vector2(128, -42), Vector2(82, -38), NODE],
 			[Vector2(95, 145), Vector2(104, 104), SOUTH_EAST]]:
 		_world.spawn({"kind": {"model": "dwarf_galaxy", "label": "Satellite galaxy", "tier": 2, "density": 0.14,
-				"whole": _web, "reason": "Galaxies stream along the filament toward its node."},
+				"whole": _web, "reason": "Galaxies stream along the filament toward its node.", "build": _gas},
 			"from": [path[0]], "sizes": Vector2(1.5, 2.05), "tiers": Vector2i(2, 3),
 			"rate": 0.35, "limit": 4, "lifetime": 60.0, "move": _stream.bind(path, 7.0)})
 	for path in [[Vector2(-192, -116), Vector2(-88, -108), NORTH], [Vector2(14, -145), Vector2(-8, -116), NORTH],
 			[Vector2(192, 96), Vector2(148, 74), SOUTH_EAST], [Vector2(-117, 145), Vector2(-98, 72), WEST]]:
 		_world.spawn({"kind": {"model": "galaxy_group", "label": "Infalling galaxy group", "tier": 3, "density": 0.3,
-				"whole": _web, "reason": "Small groups fall along the filaments into the clusters."},
+				"whole": _web, "reason": "Small groups fall along the filaments into the clusters.", "build": _gas},
 			"from": [path[0]], "sizes": Vector2(2.8, 3.8), "tiers": Vector2i(3, 4),
 			"rate": 0.15, "limit": 4, "lifetime": 60.0, "move": _stream.bind(path, 12.0)})
 	for path in [[Vector2(-192, 44), Vector2(-132, 30), WEST, Vector2(-45, 15), NODE], [Vector2(192, -64), Vector2(128, -42), NODE],
 			[Vector2(95, 145), Vector2(104, 104), SOUTH_EAST, Vector2(55, 12), NODE]]:
 		_world.spawn({"kind": {"model": "galaxy_group", "label": "Infalling galaxy cluster", "tier": 4, "density": 0.12,
-				"whole": _web, "reason": "Whole clusters fall along the filaments toward the great node."},
+				"whole": _web, "reason": "Whole clusters fall along the filaments toward the great node.", "build": _gas},
 			"from": [path[0]], "sizes": Vector2(5.5, 7.0), "tiers": Vector2i(4, 4),
 			"rate": 0.1, "limit": 4, "lifetime": 60.0, "move": _stream.bind(path, 20.0)})
 
