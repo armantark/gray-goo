@@ -251,12 +251,15 @@ var _anemones: Array[Dictionary] = []
 var _time := 0.0
 
 func definition() -> Dictionary:
+	var sand := ShaderMaterial.new()
+	sand.shader = preload("res://shaders/reef_sand.gdshader")
+	sand.set_shader_parameter("sand", preload("res://assets/models/ground_sand.png"))
 	return {"title": "Coral Colony Tide Pool", "meters_per_unit": 0.01,
 		"initial_radius": 0.55, "goal_radius": 4.65,
-		"start_position": Vector3(-2.0, 0.0, -16.0), "field": Rect2(-72, -64.5, 144, 129),
+		"start_position": Vector3(-1.9, 0.0, -20.0), "field": Rect2(-72, -64.5, 144, 129),
 		"accent": Color("73ead9"), "background_color": Color("8fc3c8"),
-		"key_color": Color("fff1cc"), "fill_color": Color("85cddd"),
-		"ground_color": Color("d6cca5"), "ground_texture": "res://assets/models/ground_sand.png",
+		"key_color": Color("fff6e8"), "fill_color": Color("86dfff"),
+		"ground_color": Color("d6cca5"), "ground_material": sand, "tilt_degrees": 53.0,
 		"tiers": ["Plankton and polyps", "Branches and shells", "Pool animals", "Rocks and water", "The pool"],
 		"jumps": [{"radius": 0.55, "view_size": 14.0}, {"radius": 0.85, "view_size": 20.0},
 			{"radius": 1.55, "view_size": 32.0}, {"radius": 2.4, "view_size": 45.0},
@@ -290,7 +293,7 @@ func build(world: GameWorld) -> void:
 	_water.name = "The basin water"
 	_water.min_tier = 3
 	_water.minimum_radius = 2.4
-	_water.set_basin(ground_height)
+	_water.set_basin(ground_height, world.config.ground_material)
 	_build_beach()
 	var kinds := {
 		"crown": {"model": "coral_fan", "label": "Great coral crown", "tier": 4, "density": 0.65,

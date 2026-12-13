@@ -1,27 +1,38 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_always, cull_disabled, diffuse_burley, specular_schlick_ggx;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
 
-uniform vec4 pigment : source_color = vec4(0.16, 0.66, 0.79, 0.68);
+uniform vec4 pigment : source_color;
 uniform sampler2D depletion_mask : filter_linear, repeat_disable;
-uniform vec2 extent = vec2(1.0);
-uniform float mask_threshold = 0.015;
-varying vec3 surface_point;
+uniform vec2 extent;
+uniform float mask_threshold;
+uniform vec4 wake[6];
+varying vec2 point;
 
 void vertex() {
-	surface_point = VERTEX;
-	float wave = sin(VERTEX.x * 1.8 + TIME * 0.65) * cos(VERTEX.z * 1.45 - TIME * 0.5);
-	VERTEX.y += wave * 0.018;
+	point = VERTEX.xz;
 }
 
 void fragment() {
 	vec2 texels = vec2(textureSize(depletion_mask, 0));
-	vec2 uv = surface_point.xz / (extent * 2.0) + 0.5;
-	float fill = texture(depletion_mask, (uv * (texels - 1.0) + 0.5) / texels).r;
+	vec2 uv = (point / (extent * 2.0) + 0.5) * (texels - 1.0) + 0.5;
+	float fill = texture(depletion_mask, uv / texels).r;
 	if (fill <= mask_threshold) { discard; }
-	float ripple = sin(surface_point.x * 3.4 + surface_point.z * 1.7 + TIME * 0.8);
-	float glint = pow(max(0.0, ripple), 18.0);
-	ALBEDO = pigment.rgb + glint * 0.075;
-	ROUGHNESS = 0.18;
-	METALLIC = 0.08;
-	ALPHA = pigment.a * smoothstep(mask_threshold, 0.08, fill);
+	float t = TIME * 0.8;
+	vec2 chop = point + 0.24 * sin(point.yx * 1.7 + vec2(t, -t));
+	float foam = 1.0 - smoothstep(0.035, 0.11 + 0.05 * sin(chop.x * 3.1 + t), fill);
+	float wave = sin(chop.x * 1.4 + t) + sin(chop.y * 6.3 - t) + sin(dot(chop, vec2(2.2, 3.6)) + 1.8*t);
+	float glint = smoothstep(2.75, 2.94, wave);
+	float crest = 0.0;
+	for (int i = 0; i < 6; i++) {
+		// Each sample stores the radius at contact, so old waves never jump with the goo.
+		vec4 ripple = wake[i];
+		float age = ripple.w;
+		float d = length(point - ripple.xy) / max(ripple.z, 0.01);
+		float width = 0.08 + 0.09 * age;
+		float ring = 1.0 - smoothstep(0.0, width, abs(d - 0.83 - 1.7 * age));
+		crest = max(crest, ring * (1.0 - age));
+	}
+	float light = max(max(foam, glint * 0.8), crest * 0.9);
+	ALBEDO = mix(pigment.rgb, vec3(0.84, 1.0, 0.98), light);
+	ALPHA = (0.11 + light * 0.74) * smoothstep(mask_threshold, 0.035, fill);
 }

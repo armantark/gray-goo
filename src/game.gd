@@ -157,6 +157,7 @@ func _reward(portion: float) -> float:
 
 func _consume_pools(delta: float) -> void:
 	for pool in world.pools:
+		pool.stir(goo.global_position, goo.radius, delta)
 		if not pool.is_edible(_tier, goo.radius):
 			continue
 		var contact := Vector3.ZERO

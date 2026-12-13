@@ -26,7 +26,16 @@ var _initial_surface := 0.0
 var _initial_volume := 0.0
 var _basin_bottom := 0.0
 
-func set_basin(height_at: Callable) -> void:
+var _bed: ShaderMaterial
+var _wake := PackedVector4Array()
+var _last_wake := Vector2.INF
+
+func set_basin(height_at: Callable, bed: ShaderMaterial) -> void:
+	_bed = bed
+	_bed.set_shader_parameter("extent", _extent)
+	_bed.set_shader_parameter("depletion_mask", _mask_texture)
+	_wake.resize(6)
+	_wake.fill(Vector4(0, 0, 0, 1))
 	_initial_surface = global_position.y
 	_initial_volume = remaining_volume
 	_basin_bottom = _initial_surface
@@ -50,6 +59,7 @@ func _lower_surface() -> void:
 		if _fill[index] > EDGE:
 			lowest_wet = minf(lowest_wet, _basin_heights[index])
 	global_position.y = maxf(lowest_wet + 0.02, lerpf(_basin_bottom, _initial_surface, remaining_volume / _initial_volume))
+	_bed.set_shader_parameter("waterline", global_position.y)
 	var weight := 0.0
 	for index in _fill.size():
 		if _basin_heights[index] >= global_position.y - 0.01 or _fill[index] <= EDGE:
@@ -102,6 +112,19 @@ func configure(at: Vector3, extent: Vector2, color: Color, volume: float,
 	_surface.material_override = material
 	_surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+func stir(point: Vector3, radius: float, delta: float) -> void:
+	if _wake.is_empty() or remaining_volume <= 0.0:
+		return
+	for index in _wake.size():
+		_wake[index].w = minf(1.0, _wake[index].w + delta * 1.25)
+	var offset := point - global_position
+	var at := Vector2(offset.x, offset.z)
+	if at.distance_to(_last_wake) > radius * 0.86 and _wake[0].w >= 0.16:
+		_last_wake = at
+		_wake.insert(0, Vector4(at.x, at.y, radius, 0.0))
+		_wake.resize(6)
+	_surface.material_override.set_shader_parameter("wake", _wake)
+
 func _index(x: int, z: int) -> int:
 	return z * (_resolution + 1) + x
 
@@ -150,6 +173,8 @@ func consume_whole() -> float:
 	var result := remaining_volume
 	remaining_volume = 0.0
 	_fill.fill(0.0)
+	if _bed != null:
+		_bed.set_shader_parameter("waterline", _basin_bottom)
 	_surface.mesh = null
 	_dirty = false
 	return result
