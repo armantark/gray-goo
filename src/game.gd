@@ -350,6 +350,8 @@ func _shutdown() -> void:
 	if _closing:
 		return
 	_closing = true
+	set_physics_process(false)
+	set_process(false)
 	if _record_performance:
 		_write_performance()
 	_bite_sound.stop()

@@ -21,3 +21,5 @@
 - 2026-12-12 16:27 PST Review of builds/reef/scales.png (6.5M) returned `[Code Mode session output limit reached: omitted 0 text bytes; discarded 0 text segments, 1 images, 0 audio items]`. The JPEG at builds/reef/scales.jpg displayed.
 - 2026-12-12 16:28 PST Cadence returned the five requested labels and then repeated `This is a scene to start a new run in. When you collect all the items, it will become a tier of items that exist naturally on the ground.` The game uses size goals.
 - 2026-12-12 16:29 PST Sugar Water placement edit returned `apply_patch verification failed: Failed to find expected lines in /Users/ArmanTarkhanian1/Desktop/tasty planet clone/src/levels/sugar_water.gd:` for `["proton", Vector2(-42.0, 33.5), 50, 0.18]`, a neutron.
+- 2026-12-12 16:32 PST builds/reef/balance/level-2.log ended after LEVEL_COMPLETE 2 with `WARNING: 2 ObjectDB instances were leaked at exit (run with `--verbose` for details).` and `ERROR: 1 resources still in use at exit (run with --verbose for details).`
+- 2026-12-12 16:32 PST macOS sed matched no lines with `^\s*_closing = true$` while editing src/game.gd. Applied the shutdown edit with apply_patch.
