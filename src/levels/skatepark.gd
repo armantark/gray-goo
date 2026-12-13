@@ -340,7 +340,7 @@ func definition() -> Dictionary:
 			{"radius": 0.85, "view_size": 21.0, "start_position": Vector3(-5.8, 0.0, 7.75)},
 			{"radius": 1.4, "view_size": 30.0, "start_position": Vector3(-3.2, 0.0, -13.9)},
 			{"radius": 2.3, "view_size": 41.0, "start_position": Vector3(22.5, 0.0, -24.0)},
-			{"radius": 3.0, "view_size": 53.0, "start_position": Vector3(-23.5, 0.0, -0.15)}],
+			{"radius": 3.0, "view_size": 53.0, "start_position": Vector3(-6.7, 0.0, 0.5)}],
 		"growth_scale": 0.19}
 
 func ground_height(point: Vector3) -> float:
