@@ -104,7 +104,8 @@ func start_level(index: int) -> void:
 	world.player_radius = goo.radius
 	rig = GooCamera.new()
 	add_child(rig)
-	rig.configure(world.field, world.config.jumps[0].view_size, goo, world.get_ground_height)
+	rig.configure(world.field, world.config.jumps[0].view_size, goo, world.get_ground_height,
+		world.config.get("tilt_degrees", 70.0))
 	hud.configure(index, world.config)
 	_music.stream = load(MUSIC_TRACKS[index])
 	_music.stream.loop = true

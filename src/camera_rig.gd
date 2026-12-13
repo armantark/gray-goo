@@ -1,7 +1,6 @@
 class_name GooCamera
 extends Node3D
 
-const TILT := deg_to_rad(70.0)
 # The view leads the steering by this fraction of its height, so food ahead shows up sooner.
 const LOOK_AHEAD := 0.14
 const JUMP_ZOOM_SECONDS := 1.3
@@ -11,6 +10,7 @@ var subject: Node3D
 var yaw := 0.0
 var zoom := 1.0
 var mouse_steering := false
+var _tilt: float
 var _view_size := 10.0
 var _target_view := 10.0
 var _focus := Vector3.ZERO
@@ -29,7 +29,8 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 
-func configure(bounds: Rect2, view_size: float, target: Node3D, ground: Callable) -> void:
+func configure(bounds: Rect2, view_size: float, target: Node3D, ground: Callable, tilt_degrees: float) -> void:
+	_tilt = deg_to_rad(tilt_degrees)
 	field = bounds
 	subject = target
 	_view_size = view_size
@@ -64,13 +65,13 @@ func _update_camera(delta: float) -> void:
 		_view_size = lerpf(_view_size, _target_view, 1.0 - exp(-2.8 * delta))
 	var viewport := get_viewport().get_visible_rect().size
 	var aspect := viewport.x / viewport.y
-	var width_per_size := absf(cos(yaw)) * aspect + absf(sin(yaw)) / sin(TILT)
-	var depth_per_size := absf(sin(yaw)) * aspect + absf(cos(yaw)) / sin(TILT)
+	var width_per_size := absf(cos(yaw)) * aspect + absf(sin(yaw)) / sin(_tilt)
+	var depth_per_size := absf(sin(yaw)) * aspect + absf(cos(yaw)) / sin(_tilt)
 	var largest_view := minf(field.size.x / width_per_size, field.size.y / depth_per_size)
 	camera.size = minf(_view_size * zoom, largest_view)
 	camera.far = maxf(200.0, camera.size * 3.0)
 	var half_width := camera.size * viewport.x / viewport.y * 0.5
-	var half_depth := camera.size / sin(TILT) * 0.5
+	var half_depth := camera.size / sin(_tilt) * 0.5
 	var margin_x := absf(cos(yaw)) * half_width + absf(sin(yaw)) * half_depth
 	var margin_z := absf(sin(yaw)) * half_width + absf(cos(yaw)) * half_depth
 	# Steering intent, not body velocity, drives the lead: the shell's velocity wobbles
@@ -84,7 +85,7 @@ func _update_camera(delta: float) -> void:
 	desired.z = clampf(desired.z, center.y - extent_z, center.y + extent_z)
 	desired.y = float(_ground_height.call(desired))
 	_focus = _focus.lerp(desired, 1.0 - exp(-7.0 * delta))
-	var direction := Vector3(sin(yaw) * cos(TILT), sin(TILT), cos(yaw) * cos(TILT))
+	var direction := Vector3(sin(yaw) * cos(_tilt), sin(_tilt), cos(yaw) * cos(_tilt))
 	camera.global_position = _focus + direction * maxf(camera.size * 1.6, 12.0)
 	camera.look_at(_focus, Vector3.UP)
 

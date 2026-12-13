@@ -449,7 +449,10 @@ func _terrain(color: Color, visible_surface: bool = true) -> void:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	if visible_surface:
 		var surface := Art.mesh_node(mesh, color)
-		surface.material_override = Art.ground_material(color, [3.0, 3.0, 5.0, 12.0][_level], load(config.ground_texture))
+		if config.has("ground_material"):
+			surface.material_override = config.ground_material
+		else:
+			surface.material_override = Art.ground_material(color, [3.0, 3.0, 5.0, 12.0][_level], load(config.ground_texture))
 		add_child(surface)
 	var body := StaticBody3D.new()
 	add_child(body)

@@ -11,3 +11,4 @@
 - 2026-09-04 goo-motion probe: finite-position and volume checks did not detect climbing an invisible boundary. For a bounded motion verification, inspect center height and shell extent at the boundary as well as finite positions and volume; outward field propulsion must stop. Do not add a permanent test matrix for this shelved project without a new request.
 - 2026-09-05 control probe: an assertion ran before simulated input was flushed. Call Input.flush_buffered_events() after simulated input and before measuring the resulting control state; measure travel rather than inferring it from the input multiplier.
 - 2026-12-12 16:16 PST Gray Goo baseline: dist/index.html loaded a stale build with the Body selector removed from src/hud.gd. Use a fresh export for visual evidence.
+- 2026-12-12 16:16 PST Park tooling search from the project root returned `rg: tools: No such file or directory (os error 2)`. The checks live in scripts.
