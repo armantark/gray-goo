@@ -6,7 +6,9 @@ An eat-and-grow game for Mac and desktop browsers with four scenes: Sugar Water,
 
 Download the standalone Mac app from [GitHub Releases](https://github.com/armantark/gray-goo/releases/latest). The [browser version](https://gray-goo.tarkavor.chatgpt.site) is public and requires no login, but it still runs the 2026-09-05 release, before the tech demo below. The Mac app is ad-hoc signed and is not notarized; macOS can require **Privacy & Security → Open Anyway** after the first launch attempt.
 
-For a local build, open `builds/Gray Goo.app` after exporting. The game starts in the particle field. Use the Scenes menu to replay any of the four scenes.
+For a local build, open `builds/Gray Goo.app` after exporting. Press Escape and choose **Play tour** to see all four scenes. Move or click to take over where the tour is playing. The browser title screen also has a **Play tour** button.
+
+To start at a particular size, press Escape, pick a tier, then click a scene. Each picture shows the actual starting view. A selection starts a fresh run. Resume keeps your current one.
 
 | Control | Action |
 | --- | --- |
@@ -15,8 +17,12 @@ For a local build, open `builds/Gray Goo.app` after exporting. The game starts i
 | Hold right mouse button and drag | Rotate the camera |
 | Scroll wheel | Zoom within the current scale |
 | Escape | Open or close the scene menu |
+| 1 through 5 | Choose a starting tier while the menu is open |
+| H | Hide the HUD and target outline for closer zoom, or restore the normal view |
 
 Eat smaller objects to reach the goal size. A pointer and yellow outline identify the nearest edible object. The bottom-left portrait shows the last consumed item. Each scene has its own starting size. The HUD shows body diameter and goal diameter in metric units. The goal-reaching bite celebrates completion; the scene remains playable until you choose Next level.
+
+In the tide pool, approach a striped oyster to release a pearl. Once the pearl leaves the shell, it counts as a separate meal. Follow the grazers toward the spill, then return for the coral crown when the goo is big enough.
 
 Open the scene menu to adjust Movement speed from 10% to 200%. The default of 100% is twice the speed of the 2026-09-05 release, and the setting applies to both keyboard and mouse steering. The game saves it between launches. The Music button enables or mutes the current scene’s original music and saves the choice.
 
@@ -86,7 +92,21 @@ python3 scripts/build_audio.py
 
 The editable Blender library stays in `assets/source`; Godot imports the textured GLBs. Model builders live in `scripts/asset_builders/`. The Mac app uses the Mobile renderer. The web build uses Compatibility without cast shadows to prevent its separate shadow pass from bleaching colors. The game scales its 1920 × 1080 design to the window. Browser controls target a keyboard and mouse; phone play has not been verified.
 
-Check that each tier can fund the next jump and each food belongs to a visible whole:
+Launch the tour directly or check all menu starts, the first bite at each size, and the handoff to normal play. Run these commands from the project root.
+
+```sh
+/Applications/Godot.app/Contents/MacOS/Godot --path . -- --tour
+/Applications/Godot.app/Contents/MacOS/Godot --headless --audio-driver Dummy --fixed-fps 60 --path . --script scripts/play_starts.gd
+```
+
+Regenerate the scene menu pictures and the staged browser cover after changing a starting view.
+
+```sh
+./scripts/capture_scales.sh
+/Applications/Godot.app/Contents/MacOS/Godot --audio-driver Dummy --path . --resolution 1920x1080 --fixed-fps 30 --script scripts/capture_cover.gd
+```
+
+Check that each tier can fund the next jump and each food belongs to a visible whole.
 
 ```sh
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script scripts/check_worlds.gd
@@ -117,7 +137,7 @@ Each level result also counts missed edible contacts (the goo touches food the g
 
 `--seed=439` varies target choices reproducibly. The driver retries another target if it stops moving or makes no growth for 15 seconds, so it cannot chase an inaccessible moving part forever. After 30 seconds without growth it ends the level and reports it as `stuck`.
 
-For routine eat-rule and timing runs, use `scripts/route.sh <out_dir> [level ...]`. It runs one headless process per level in parallel on a fixed 60 fps game clock, about 2.3 times faster than real time, and prints each level's time, missed meals, stalls, and longest gap between meals as PASS or FAIL against its gates: won, 360 to 600 simulated seconds, no missed edible contacts, no stalls over 2 s, and a longest meal gap of at most 4 s. It exits with status 1 if any level fails. Add `ROUTE_FLAGS="--seed=21"` for another seed. Those reports use simulation seconds, and each result's `simulated_per_wall_second` shows how much faster than real time the run went. The driver refuses `--simulation-clock` without the engine's `--fixed-fps 60`, which `route.sh` passes. They do not establish native completion time or render performance.
+The route seed controls the goo’s grip placement and choice of targets. Ordinary play randomizes grips. For routine eat-rule and timing runs, use `scripts/route.sh <out_dir> [level ...]`. It runs one headless process per level in parallel on a fixed 60 fps game clock, about 2.3 times faster than real time, and prints each level's time, missed meals, stalls, and longest gap between meals as PASS or FAIL against its gates: won, 360 to 600 simulated seconds, no missed edible contacts, no stalls over 2 s, and a longest meal gap of at most 4 s. It exits with status 1 if any level fails. Add `ROUTE_FLAGS="--seed=21"` for another seed. Those reports use simulation seconds, and each result's `simulated_per_wall_second` shows how much faster than real time the run went. The driver refuses `--simulation-clock` without the engine's `--fixed-fps 60`, which `route.sh` passes. They do not establish native completion time or render performance.
 
 Inspect untouched scenes at all five sizes and measure their uncapped render performance:
 

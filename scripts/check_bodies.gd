@@ -68,10 +68,8 @@ func _run() -> void:
 	_check_empty_wholes(game)
 	_check_footprints(game)
 	_check_motion(game)
-	game.free()
-	Engine.time_scale = 1.0
 	print("BODY_CHECK_OK=", _valid, " checks=", _checks)
-	quit(0 if _valid else 1)
+	game._shutdown(0 if _valid else 1)
 
 # Size decides edibility, not tier: a smaller rock from the last tier is eaten on first contact,
 # and a larger can from the first tier survives contact as an obstacle. Driven straight at it,
