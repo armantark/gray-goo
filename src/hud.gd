@@ -1,7 +1,7 @@
 class_name GameHUD
 extends CanvasLayer
 
-signal scene_requested(index: int)
+signal scene_requested(index: int, tier: int)
 signal pause_requested(paused: bool)
 signal music_changed(enabled: bool)
 
@@ -12,7 +12,6 @@ const PAPER := Color("f6f3e8")
 const PAPER_EDGE := Color("cfc7ad")
 const TEAL := Color("277a68")
 const RULE := Color("8a9a92")
-const TITLES := ["Sugar Water", "Coral Colony Tide Pool", "Skatepark Bowl", "Cosmic Web"]
 const LIGHT_YEAR := 9.4607e15
 var title_label: Label
 var tier_label: Label
@@ -20,7 +19,11 @@ var target_label: Label
 var gauge: SizeGauge
 var ladder: HBoxContainer
 var completion: PanelContainer
-var menu: PanelContainer
+var menu: ColorRect
+var _slides: Array[Dictionary] = []
+var _tabs: Array[Button] = []
+var _start_tier := 0
+var _hide_hud := false
 var next_button: Button
 var hint_label: Label
 var pointer: FoodPointer
@@ -111,12 +114,12 @@ func _ready() -> void:
 	hint.add_theme_stylebox_override("panel", _style(Color(INK, 0.72), 20))
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	hint.offset_left = -430
-	hint.offset_right = 430
+	hint.offset_left = -508
+	hint.offset_right = 508
 	hint.offset_top = -66
 	hint.offset_bottom = -22
 	_root.add_child(hint)
-	hint_label = _label(hint, "WASD / arrows  ·  Hold left mouse to steer  ·  Right-drag to rotate  ·  Scroll to zoom", 19)
+	hint_label = _label(hint, "WASD / arrows  ·  Hold left mouse to steer  ·  Right-drag to rotate  ·  Scroll to zoom  ·  H to hide HUD", 19)
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_label.add_theme_color_override("font_color", PAPER)
 	_build_completion()
@@ -127,13 +130,13 @@ func _ready() -> void:
 func _build_slide_label() -> void:
 	var card := _panel(_root)
 	card.position = Vector2(28, 26)
-	card.custom_minimum_size = Vector2(470, 0)
+	card.custom_minimum_size = Vector2(436, 0)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	card.add_child(row)
 	gauge = SizeGauge.new()
 	gauge.font = _mono
-	gauge.custom_minimum_size = Vector2(170, 170)
+	gauge.custom_minimum_size = Vector2(144, 144)
 	gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gauge.tooltip_text = "Goo body diameter on a log scale from the starting size to the goal."
 	row.add_child(gauge)
@@ -326,7 +329,7 @@ func _build_completion() -> void:
 	var label := _label(column, "Goal reached", 30)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	next_button = _button(column, "Next level")
-	next_button.pressed.connect(func(): scene_requested.emit((_scene_index + 1) % TITLES.size()))
+	next_button.pressed.connect(func(): scene_requested.emit((_scene_index + 1) % GameWorld.LAYOUTS.size(), 0))
 	completion.hide()
 
 func _build_menu() -> void:
@@ -335,29 +338,71 @@ func _build_menu() -> void:
 		push_error("Could not load movement settings: %s" % error_string(error))
 	movement_speed = clampf(float(_settings.get_value("controls", "movement_speed", 1.0)), 0.1, 2.0)
 	music_enabled = bool(_settings.get_value("audio", "music", true))
-	menu = _panel(_root)
-	menu.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	menu.offset_left = -260
-	menu.offset_right = 260
-	menu.offset_top = -298
-	menu.offset_bottom = 298
-	var column := _column(menu)
-	_label(column, "Gray Goo", 34)
-	for index in TITLES.size():
-		var button := _button(column, "%02d · %s" % [index + 1, TITLES[index]])
-		button.pressed.connect(func():
-			menu.hide()
-			pause_requested.emit(false)
-			scene_requested.emit(index))
-	var speed_label := _label(column, "Movement speed · %d%%" % roundi(movement_speed * 100.0), 22)
+	menu = ColorRect.new()
+	menu.color = Color("08161ddf")
+	menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(menu)
+	var center := CenterContainer.new()
+	menu.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var column := _column(_panel(center))
+	column.add_theme_constant_override("separation", 30)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 12)
+	column.add_child(header)
+	var heading := _label(header, "Gray Goo", 46)
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label(header, "Start at tier", 24)
+	var group := ButtonGroup.new()
+	for tier in 5:
+		var tab := _button(header, str(tier + 1))
+		tab.custom_minimum_size = Vector2(66, 56)
+		tab.toggle_mode = true
+		tab.button_group = group
+		tab.add_theme_color_override("font_color", INK)
+		tab.add_theme_stylebox_override("normal", _style(Color("dfdfcf"), 9))
+		tab.add_theme_stylebox_override("pressed", _style(TEAL, 9))
+		tab.add_theme_stylebox_override("hover_pressed", _style(TEAL, 9))
+		tab.pressed.connect(_select_tier.bind(tier))
+		_tabs.append(tab)
+	var gallery := HBoxContainer.new()
+	gallery.add_theme_constant_override("separation", 18)
+	column.add_child(gallery)
+	for index in GameWorld.LAYOUTS.size():
+		var config: Dictionary = GameWorld.LAYOUTS[index].new().definition()
+		var slide := _button(gallery, "")
+		slide.custom_minimum_size = Vector2(374, 456)
+		slide.tooltip_text = "Choose a scene to start a new run."
+		slide.add_theme_stylebox_override("normal", _style(Color("e8e5d8"), 12))
+		slide.add_theme_stylebox_override("hover", _style(Color.WHITE, 12))
+		slide.add_theme_stylebox_override("pressed", _style(Color("b5e2cf"), 12))
+		var image := TextureRect.new()
+		slide.add_child(image)
+		image.position = Vector2(12, 12)
+		image.size = Vector2(350, 350)
+		image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var name_label := _label(slide, config.title, 26)
+		name_label.position = Vector2(18, 370)
+		var scale_label := _label(slide, "", 21)
+		scale_label.position = Vector2(18, 410)
+		scale_label.add_theme_color_override("font_color", TEAL)
+		_slides.append({"image": image, "label": scale_label, "tiers": config.tiers})
+		slide.pressed.connect(func(): scene_requested.emit(index, _start_tier))
+	var controls := HBoxContainer.new()
+	controls.add_theme_constant_override("separation", 28)
+	column.add_child(controls)
+	var speed_label := _label(controls, "Movement speed · %d%%" % roundi(movement_speed * 100.0), 22)
+	speed_label.custom_minimum_size.x = 295
 	var speed_slider := HSlider.new()
 	speed_slider.min_value = 10.0
 	speed_slider.max_value = 200.0
 	speed_slider.step = 5.0
 	speed_slider.value = movement_speed * 100.0
-	speed_slider.custom_minimum_size.y = 30
+	speed_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	speed_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	speed_slider.tooltip_text = "Adjust movement speed for both keyboard and mouse steering."
-	column.add_child(speed_slider)
+	controls.add_child(speed_slider)
 	speed_slider.value_changed.connect(func(value: float):
 		movement_speed = value / 100.0
 		speed_label.text = "Movement speed · %d%%" % roundi(value)
@@ -365,12 +410,22 @@ func _build_menu() -> void:
 		var save_error := _settings.save("user://settings.cfg")
 		if save_error != OK:
 			push_error("Could not save movement settings: %s" % error_string(save_error)))
-	_build_music_control(column)
-	var resume := _button(column, "Resume")
+	_build_music_control(controls)
+	var resume := _button(controls, "Resume")
+	resume.custom_minimum_size = Vector2(286, 64)
+	resume.add_theme_font_size_override("font_size", 26)
 	resume.pressed.connect(toggle_menu)
 	menu.hide()
 
-func _build_music_control(column: VBoxContainer) -> void:
+func _select_tier(tier: int) -> void:
+	_start_tier = tier
+	_tabs[tier].button_pressed = true
+	for index in _slides.size():
+		var slide := _slides[index]
+		slide.image.texture = load("res://assets/scales/%d-%d.webp" % [index, tier])
+		slide.label.text = slide.tiers[tier]
+
+func _build_music_control(column: HBoxContainer) -> void:
 	var music := _button(column, "Music · On" if music_enabled else "Music · Off")
 	music.toggle_mode = true
 	music.button_pressed = music_enabled
@@ -384,6 +439,8 @@ func _build_music_control(column: VBoxContainer) -> void:
 		music_changed.emit(enabled))
 
 func configure(index: int, config: Dictionary) -> void:
+	_hide_hud = false
+	_root.show()
 	_scene_index = index
 	_config = config
 	_meters_per_unit = float(config.meters_per_unit)
@@ -445,13 +502,22 @@ static func format_size(meters: float) -> String:
 
 func show_completion() -> void:
 	completion.show()
-	next_button.text = "Back to the first slide" if _scene_index == TITLES.size() - 1 else "Next level"
+	next_button.text = "Back to the first slide" if _scene_index == GameWorld.LAYOUTS.size() - 1 else "Next level"
 
 func toggle_menu() -> void:
 	menu.visible = not menu.visible
+	if menu.visible:
+		_select_tier(0)
+	_root.visible = not menu.visible and not _hide_hud
 	pause_requested.emit(menu.visible)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if not menu.visible and event.physical_keycode == KEY_H:
+			_hide_hud = not _hide_hud
+			_root.visible = not _hide_hud
+		elif menu.visible and event.keycode >= KEY_1 and event.keycode <= KEY_5:
+			_select_tier(event.keycode - KEY_1)
 	if event.is_action_pressed("ui_cancel"):
 		toggle_menu()
 		get_viewport().set_input_as_handled()
@@ -470,4 +536,4 @@ func _process(delta: float) -> void:
 		gauge.queue_redraw()
 	if not menu.visible:
 		_hint_time += delta
-		hint_label.get_parent().modulate.a = 1.0 if _hint_time < 18.0 else 0.45
+		hint_label.get_parent().modulate.a = 1.0 - smoothstep(9.0, 11.0, _hint_time)
