@@ -16,3 +16,4 @@ Integration requires a clean import, randomized world check, ordinary-input rout
 
 - 16:16 PST. Driver took the main checkout and reserved the scene files above.
 - 16:17 PST. Dispatched sugar, park and space. Root retains the only browser and render session.
+- 16:32 PST. Sugar at 54a5a4f, park at 18ecde0 and space at afe9ba0 all passed the driver's three headless script checks. Earlier captures led to new spawn positions, brighter quark groups and separate galaxies in the knot. The driver checked the individual scenes in builds/reef/details, captured all 20 starts in assets/scales and checked WHEEL_AXLE_CHECK and WORLD_CHECK_OK. The final combined route run is pending.
