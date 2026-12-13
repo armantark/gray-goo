@@ -15,6 +15,7 @@ const BOWL := Vector2(14.0, -4.0)
 const STRETCH := 1.2
 const FLOOR_RADIUS := 9.0
 const COPING_RADIUS := 19.0
+const TUBE_RADIUS := 0.14
 const DEPTH := 2.6
 # The north coping, where wind-blown litter tops the rim, and the deck beside the vert pipe, where
 # a skater's bail sends the board rolling into the bowl, out of view while the goo is in the bowl.
@@ -364,7 +365,7 @@ func build(world: GameWorld) -> void:
 	var kinds := {
 		"big_pipe": {"model": "ramp", "label": "Big vert quarter pipe", "tier": 4, "density": 0.336, "whole": _bowl,
 			"reason": "The park's biggest quarter pipe stands on the bowl's west lip, where skaters drop in.",
-			"fit": 1.25, "build": func(pipe: Food) -> void: pipe.milestone = true},
+			"fit": 1.25, "build": _ramp.bind(true)},
 		"cap": {"model": "bottle_cap", "label": "Bottle cap", "tier": 0, "density": 0.94, "whole": _bowl, "reason": litter, "build": _rest_flat},
 		"pebble": {"model": "pebble", "label": "Pebble", "tier": 0, "density": 0.94, "whole": _bowl, "reason": litter},
 		"bolt": {"model": "bolt", "label": "Bolt", "tier": 0, "density": 0.94, "whole": _bowl, "reason": hardware},
@@ -389,7 +390,8 @@ func build(world: GameWorld) -> void:
 		"rail": {"label": "Grind rail", "tier": 3, "density": 0.098, "whole": _bowl,
 			"reason": "The grind rail belongs to the park's street course.", "build": _rail},
 		"pipe": {"model": "ramp", "label": "Quarter pipe", "tier": 3, "density": 0.313, "whole": _bowl,
-			"reason": "Quarter pipes face each other across the street course and line the north fence.", "fit": 1.25},
+			"reason": "Quarter pipes face each other across the street course and line the north fence.",
+			"fit": 1.25, "build": _ramp.bind(false)},
 		"tree": {"model": "tree", "label": "Shade tree", "tier": 4, "density": 0.336, "whole": _bowl,
 			"reason": "Shade trees stand over the park's benches."},
 	}
@@ -402,8 +404,8 @@ func _build_bowl() -> void:
 	_world.add_child(_bowl)
 	# Bury half the tube in the deck so the lip catches the sun from any view of the bowl.
 	var tube := TorusMesh.new()
-	tube.inner_radius = COPING_RADIUS - 0.14
-	tube.outer_radius = COPING_RADIUS + 0.14
+	tube.inner_radius = COPING_RADIUS - TUBE_RADIUS
+	tube.outer_radius = COPING_RADIUS + TUBE_RADIUS
 	tube.rings = 192
 	tube.ring_segments = 12
 	var steel := _concrete_material(Color("d9eeff"))
@@ -415,6 +417,18 @@ func _build_bowl() -> void:
 	lip.position = Vector3(BOWL.x, 0.0, BOWL.y)
 	lip.scale.x = STRETCH
 	_bowl.add_child(lip)
+
+func _ramp(pipe: Food, vert: bool) -> void:
+	pipe.milestone = vert
+	var mesh: MeshInstance3D = pipe.visual.find_children("*", "MeshInstance3D", true, false)[0]
+	var enamel: ShaderMaterial = mesh.get_active_material(0)
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://shaders/skate_ramp.gdshader")
+	material.next_pass = enamel.next_pass
+	material.set_shader_parameter("albedo", enamel.get_shader_parameter("albedo"))
+	material.set_shader_parameter("wear", _world.config.ground_material.get_shader_parameter("wear"))
+	material.set_shader_parameter("vert", vert)
+	mesh.set_surface_override_material(0, material)
 
 # A board is a deck on two trucks with two wheels each. It draws nothing of its own, so it goes
 # with its last deck, truck, or wheel.
@@ -622,7 +636,21 @@ func step(delta: float) -> void:
 	# A runaway board rides flat on the bowl's curved walls, as a placed board does.
 	for mover in _runaways.movers:
 		if mover.food.active:
-			_align_to_ground(mover.food)
+			_ride_lip(mover.food)
+
+# The front truck crosses the steel coping first. Lift each axle by the height
+# of a wheel rolling over a cylinder, leaving the gravity path unchanged.
+func _ride_lip(board: Food) -> void:
+	_align_to_ground(board)
+	var truck := board.basis.x * board.radius * 0.60
+	var front := _wheel_lift(board.position + truck, board.radius * 0.125)
+	var back := _wheel_lift(board.position - truck, board.radius * 0.125)
+	board.visual.position.y = 0.5 * (front + back)
+	board.visual.rotation.z = atan2(front - back, 2.0 * truck.length())
+
+func _wheel_lift(point: Vector3, radius: float) -> float:
+	var offset := _bowl_distance(Vector2(point.x, point.z)) - COPING_RADIUS
+	return maxf(0.0, sqrt(maxf(0.0, pow(radius + TUBE_RADIUS, 2.0) - offset * offset)) - radius)
 
 # Once a board's trucks are specks, an untouched board draws as one skateboard and goes down in one
 # bite: its parts leave the level and their volume moves to the board. A board already missing a
