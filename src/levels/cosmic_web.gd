@@ -266,6 +266,8 @@ var _world: GameWorld
 var _web: Node3D
 var _spinning: Array[Food] = []
 var _detail_tier := 0
+var _stellar_materials: Dictionary[String, ShaderMaterial] = {}
+static var _turbulence: ImageTexture
 
 func definition() -> Dictionary:
 	return {"title": "Cosmic Web", "meters_per_unit": 9.4607e15,
@@ -285,6 +287,14 @@ func ground_height(_point: Vector3) -> float:
 
 func build(world: GameWorld) -> void:
 	_world = world
+	# One tile of gas at several scales, with mipmaps for the jumps between scales.
+	if _turbulence == null:
+		var noise := FastNoiseLite.new()
+		noise.frequency = 0.034
+		noise.fractal_octaves = 5
+		var image := noise.get_seamless_image(512, 512)
+		image.generate_mipmaps()
+		_turbulence = ImageTexture.create_from_image(image)
 	_web = Node3D.new()
 	_web.name = "The filaments of the cosmic web"
 	world.add_child(_web)
@@ -322,9 +332,31 @@ func build(world: GameWorld) -> void:
 	}
 	for star in STARS:
 		kinds[star] = {"model": star, "label": STARS[star], "tier": 0, "density": 0.58, "whole": _web, "lift": 0.025,
-			"reason": "Tides tear stars out of the Local group's galaxies."}
+			"reason": "Tides tear stars out of the Local group's galaxies.", "build": _star}
 	world.place(PLACED, kinds)
 	_build_spawns()
+
+func _star(food: Food) -> void:
+	_illuminate(food.visual, food.model_name)
+
+func _illuminate(visual: Node3D, model: String) -> void:
+	var disk := model == "black_hole"
+	for body: MeshInstance3D in visual.find_children("*", "MeshInstance3D", true, false):
+		if body.mesh is PlaneMesh:
+			continue
+		if not _stellar_materials.has(model):
+			var original: ShaderMaterial = body.get_active_material(0)
+			var material := ShaderMaterial.new()
+			material.shader = preload("res://shaders/cosmic_stellar.gdshader")
+			material.set_shader_parameter("albedo", original.get_shader_parameter("albedo"))
+			material.set_shader_parameter("turbulence", _turbulence)
+			material.set_shader_parameter("disk", disk)
+			material.set_shader_parameter("radius", float(Art.manifest()[model].radius))
+			_stellar_materials[model] = material
+		body.material_override = _stellar_materials[model]
+		if disk:
+			# Turn the disk around its center so the horizon stays over the same contact point.
+			body.rotation.x = -0.65
 
 # A soft band of light along hand-placed points, smoothed between them.
 func _filament(points: Array, width: float) -> void:
@@ -373,6 +405,7 @@ func _glow_node(mesh: Mesh, color: Color) -> MeshInstance3D:
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://shaders/star_halo.gdshader")
 	material.set_shader_parameter("color", color)
+	material.set_shader_parameter("corona", false)
 	node.material_override = material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return node
@@ -411,6 +444,7 @@ func _spiral(galaxy: Food, kind: String) -> void:
 	if kind == "spiral":
 		var drawn := Art.model("black_hole", size * 0.16)
 		drawn.position.y = 0.05
+		_illuminate(drawn, "black_hole")
 		galaxy.visual.add_child(drawn)
 	else:
 		_part("black_hole", galaxy, Vector2.ZERO, size * 0.16, 0.01, "Black hole with accretion disk", 1, 0).position.y = 0.05
@@ -445,6 +479,8 @@ func _cluster(cluster: Food) -> void:
 func _part(model: String, parent: Food, at: Vector2, size: float, density: float, label: String, tier: int, turn: float, lift: float = 0.0) -> Food:
 	var food := _world._add_food(model, at, size, density * size * size * size, label, false, tier, parent, lift)
 	food.rotation.y = deg_to_rad(turn)
+	if model in STARS or model == "black_hole":
+		_illuminate(food.visual, model)
 	return food
 
 # A whole drawn only by its parts and gas lies flat, so contact is judged at the plane of its galaxies.
@@ -468,7 +504,7 @@ func _build_spawns() -> void:
 	# the small goo roams, each released out of view along its stretch of filament.
 	for stretch in FEEDERS:
 		_world.spawn({"kind": {"model": "yellow_star", "label": "Runaway star", "tier": 0, "density": 1.3,
-				"whole": _web, "reason": "Galaxies' black holes fling stars out across the filaments.", "lift": 0.025},
+				"whole": _web, "reason": "Galaxies' black holes fling stars out across the filaments.", "lift": 0.025, "build": _star},
 			"from": stretch, "sizes": Vector2(0.16, 0.3), "tiers": Vector2i(0, 1),
 			"rate": 0.45, "limit": 4, "lifetime": 18.0, "move": _cross})
 		_world.spawn({"kind": {"model": "nebula", "label": "Infalling gas cloud", "tier": 1, "density": 0.35,
