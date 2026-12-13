@@ -86,3 +86,39 @@ func _cup(profile: Array, center: Vector3, radius: float, height: float,
 				for corner in [_index - sides, next - sides, _index, _index, next - sides, next]:
 					_surface.add_index(corner)
 			_index += 1
+
+# Two tufts sit on opposite sides of a crevice. Each blade folds around a raised midrib.
+func kelp(parent: Node3D, size: float) -> void:
+	if not _meshes.has("kelp"):
+		_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_index = 0
+		for side: float in [-1.0, 1.0]:
+			for blade in 8:
+				var twist := 2.4 * blade + side
+				var direction := Vector3(cos(twist), 0.0, sin(twist))
+				var root := Vector3(0.56 * side, -0.075, -0.33) + direction * 0.096
+				var reach := 0.56 + 0.26 * sin(blade * 5.2 + side)
+				var pigment := Color("39deac").lerp(Color("bcef55"), sin(twist) * 0.5 + 0.5)
+				for row in 11:
+					var t := row * 0.1
+					var center := root + Vector3.UP * (t * reach) + direction * (0.24 * t * t)
+					var width := 0.053 * pow(maxf(0.0, sin(PI * t)), 0.58)
+					var across := direction.rotated(Vector3.UP, 1.3 + 0.89 * t)
+					for rib: int in [-1, 0, 1]:
+						var fold := direction * 0.48 if rib == 0 else across * rib
+						_surface.set_color(pigment)
+						_surface.set_uv(Vector2(rib, t))
+						_surface.add_vertex(center + width * fold)
+						if row > 0 and rib > -1:
+							for offset in [-4, -3, -1, -1, -3, 0]:
+								_surface.add_index(_index + offset)
+						_index += 1
+		_surface.generate_normals()
+		var material := ShaderMaterial.new()
+		material.shader = preload("res://shaders/kelp.gdshader")
+		_surface.set_material(material)
+		_meshes.kelp = _surface.commit()
+	var tuft := MeshInstance3D.new()
+	tuft.mesh = _meshes.kelp
+	tuft.scale = Vector3.ONE * size / parent.scale.x
+	parent.add_child(tuft)

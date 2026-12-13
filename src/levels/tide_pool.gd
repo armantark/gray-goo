@@ -57,9 +57,9 @@ const PLACED := [
 	["snail", Vector2(23.0, -15.5), 150, 0.9],
 	["snail", Vector2(-31.5, -27.8), 240, 1.25],
 	["snail", Vector2(35.1, -28.4), 60, 1.3],
-	["snail", Vector2(-33.4, -13.2), 185, 1.15],
+	["snail", Vector2(-3.9, -20.9), 185, 0.93],
 	["snail", Vector2(46.2, -6.3), 305, 1.4],
-	["snail", Vector2(-45.6, -17.6), 20, 1.2],
+	["snail", Vector2(4.2, -18.0), 20, 0.94],
 	["snail", Vector2(33.9, -9.6), 130, 1.1],
 	["snail", Vector2(-8.2, 21.6), 255, 1.3],
 	["snail", Vector2(21.8, -1.1), 340, 1.2],
@@ -322,7 +322,7 @@ func build(world: GameWorld) -> void:
 		"coral_spray": _head(SPRAY),
 		"oyster": {"label": "Pearl oyster", "tier": 1, "density": 0.022, "whole": _rim,
 			"reason": "Oysters grow on rock in the path of the current.",
-			"build": func(shell: Food): _oysters.append(Oyster.new(world, shell))},
+			"build": _oyster},
 		"snail": {"model": "snail", "label": "Snail", "tier": 1, "density": 0.045, "whole": _rim,
 			"reason": "The snail grazes algae on the pool's rock.", "build": _creep.bind(0.05, 0.6)},
 		"periwinkle": {"model": "periwinkle", "label": "Periwinkle", "tier": 0, "density": 0.06, "whole": _rim, "fit": 1.14,
@@ -356,6 +356,10 @@ func build(world: GameWorld) -> void:
 	world.place(PLACED, kinds)
 	_build_spawns()
 
+func _oyster(shell: Food) -> void:
+	_oysters.append(Oyster.new(_world, shell))
+	_reef.kelp(shell.visual, shell.radius)
+
 func _crown(crown: Food) -> void:
 	crown.milestone = true
 	crown.collider_radius = crown.radius * 0.7
@@ -378,6 +382,7 @@ func _coral_head(head: Food, form: Array) -> void:
 	head.visual.add_child(base)
 	base.scale.y *= 0.28
 	head.pigment = Color("de5869")
+	_reef.kelp(head.visual, head.radius)
 	_reef.draw(head.visual, "vents" if form == SPRAY else "garden", head.radius)
 	for branch in form:
 		var toward := Vector2.from_angle(deg_to_rad(branch[0]))
@@ -429,6 +434,7 @@ func _anemone(anemone: Food) -> void:
 # An anemone grows on the boulder's pool side, near its top. The goo cannot reach up there, so it
 # is drawn as part of the boulder, goes with it, and closes when the goo bumps the boulder.
 func _anemone_on(rock: Food) -> void:
+	_reef.kelp(rock.visual, rock.radius)
 	var inward := rock.to_local(Vector3(0.0, rock.global_position.y, 0.0))
 	var side := Vector2(inward.x, inward.z).normalized() * rock.radius * 0.45
 	var unit := rock.visual.scale.x

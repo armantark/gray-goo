@@ -5,7 +5,9 @@ render_mode specular_disabled;
 varying float rib;
 varying float edge;
 varying float interior;
+varying vec2 shell;
 void vertex() {
+	shell = VERTEX.xz;
 	float angle = atan(VERTEX.x, VERTEX.z + 1.02);
 	rib = 0.5 + 0.5 * cos(angle * 32.0);
 	edge = length(VERTEX.xz);
@@ -16,11 +18,14 @@ void vertex() {
 
 void fragment() {
 	vec3 outer = mix(vec3(0.14, 0.064, 0.38), vec3(0.59, 0.37, 0.88), rib);
-	vec3 inside = mix(vec3(0.96, 0.67, 0.91), vec3(0.38, 0.84, 0.97), edge);
+	float r = length(shell);
+	float luster = 0.5 + 0.5 * sin(19.0 * r + shell.x * 4.0);
+	vec3 inside = mix(vec3(0.23, 0.07, 0.29), vec3(0.94, 0.42, 0.47), r);
+	inside += vec3(0.06, 0.18, 0.22) * luster;
 	vec3 glaze = mix(outer, inside, interior);
 	glaze = mix(glaze, vec3(1.0, 0.79, 0.56), smoothstep(0.93, 0.975, edge));
 	ALBEDO = glaze;
-	EMISSION = glaze * 0.15;
+	EMISSION = glaze * 0.075;
 }
 
 void light() {

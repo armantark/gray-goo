@@ -25,8 +25,9 @@ func _run() -> void:
 	for level in GameWorld.LAYOUTS.size():
 		if args["--level"] >= 0 and level != args["--level"]:
 			continue
-		for tier in game.world.config.jumps.size():
+		for tier in GameWorld.LAYOUTS[level].new().definition().jumps.size():
 			game.start_level(level, tier)
+			game.world.player_position = game.goo.global_position
 			await create_timer(0.45).timeout
 			await RenderingServer.frame_post_draw
 			var frame := root.get_texture().get_image()
