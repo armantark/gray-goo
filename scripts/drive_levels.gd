@@ -95,6 +95,7 @@ func _begin() -> void:
 	# Speed is set for this run only, never saved, so routes do not depend on the owner's settings.
 	if _level != 0:
 		_game.start_level(_level)
+	_game.goo.seed_motion(_route_seed)
 	_game.hud.movement_speed = _speed
 	_previous_tick = Time.get_ticks_usec()
 	_level_started = _previous_tick
@@ -394,6 +395,7 @@ func _finish_level() -> void:
 		return
 	_level += 1
 	_game.start_level(_level)
+	_game.goo.seed_motion(_route_seed)
 	_elapsed = 0.0
 	_next_progress = 15.0
 	_next_capture = 2.0

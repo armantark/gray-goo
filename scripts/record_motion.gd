@@ -48,8 +48,7 @@ func _start() -> void:
 	current_scene = _game
 	_game.start_level(1)
 	# Reproducible comparison overrides are transient; never invoke HUD persistence.
-	_game.goo._step_random.seed = ROUTE_SEED
-	_game.goo._ooze_phases = Vector3(_game.goo._step_random.randf_range(0.0, TAU), _game.goo._step_random.randf_range(0.0, TAU), _game.goo._step_random.randf_range(0.0, TAU))
+	_game.goo.seed_motion(ROUTE_SEED)
 	_game.rig.zoom = 0.75
 	_pending_foods.assign(_game.world.foods)
 

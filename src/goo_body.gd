@@ -109,12 +109,15 @@ func configure(start: Vector3, starting_radius: float, ground_height: Callable,
 	_field = field
 	global_position = start
 	global_position.y = maxf(start.y, float(_ground_height.call(start)) + radius)
-	_step_random.randomize()
-	_ooze_phases = Vector3(_step_random.randf_range(0.0, TAU), _step_random.randf_range(0.0, TAU), _step_random.randf_range(0.0, TAU))
+	seed_motion(randi())
 	_build_shell()
 	_build_render_mesh()
 	_configured = true
 	_update_surface()
+
+func seed_motion(value: int) -> void:
+	_step_random.seed = value
+	_ooze_phases = Vector3(_step_random.randf_range(0.0, TAU), _step_random.randf_range(0.0, TAU), _step_random.randf_range(0.0, TAU))
 
 func set_drive(direction: Vector3, speed: float) -> void:
 	_drive = Vector3(direction.x, 0, direction.z).limit_length(1.0)
