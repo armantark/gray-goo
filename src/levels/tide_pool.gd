@@ -262,6 +262,7 @@ var _rim: Node3D
 var _beach: Node3D
 var _water: LocalPool
 var _shelter: Food
+var _swimmer: ArrayMesh
 var _oysters: Array[Oyster] = []
 var _animals: Array[Dictionary] = []
 var _anemones: Array[Dictionary] = []
@@ -462,7 +463,41 @@ func _build_shelter(shelter: Food) -> void:
 		roof.rotation.z = signf(part.position.x) * 0.3
 		roof.position.y = shelter.radius * 0.32)
 
+# Warp the backbone once in each direction. Animating a shared blend shape keeps the
+# fins, shadows, ink and yellow targeting outline attached to the same swimming fish.
+func _swim(fish: Food) -> void:
+	var body: MeshInstance3D = fish.visual.find_children("*", "MeshInstance3D", true, false)[0]
+	if _swimmer == null:
+		var rest := body.mesh.surface_get_arrays(0)
+		var stroke := []
+		stroke.resize(Mesh.ARRAY_MAX)
+		for channel in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT]:
+			stroke[channel] = rest[channel]
+		for side: float in [-1.0, 1.0]:
+			var pose: Array = rest if side < 0 else stroke
+			var points: PackedVector3Array = pose[Mesh.ARRAY_VERTEX].duplicate()
+			var normals: PackedVector3Array = pose[Mesh.ARRAY_NORMAL].duplicate()
+			for i in points.size():
+				var tail := clampf(-points[i].x / 1.39, 0.0, 1.0)
+				var turn := tail * side * 0.34
+				points[i] = points[i].rotated(Vector3.UP, turn)
+				normals[i] = normals[i].rotated(Vector3.UP, 2.0 * turn)
+			pose[Mesh.ARRAY_VERTEX] = points
+			pose[Mesh.ARRAY_NORMAL] = normals
+		_swimmer = ArrayMesh.new()
+		_swimmer.add_blend_shape("Tail")
+		_swimmer.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
+		_swimmer.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, rest, [stroke])
+	var skin := body.get_active_material(0)
+	body.mesh = _swimmer
+	body.set_surface_override_material(0, skin)
+	var duration := 0.12 + fish.radius * 0.067
+	var beat := body.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+	beat.tween_property(body, "blend_shapes/Tail", 1.0, duration)
+	beat.tween_property(body, "blend_shapes/Tail", 0.0, duration)
+
 func _hide(fish: Food) -> void:
+	_swim(fish)
 	_animals.append({"food": fish, "home": fish.position, "pace": 0.45, "range": 4.2, "phase": 0.0, "kind": "fish", "shelter": _shelter})
 
 func _build_spawns() -> void:
@@ -473,12 +508,12 @@ func _build_spawns() -> void:
 		"rate": 1.5, "limit": 9, "lifetime": 70.0, "move": _ride_current})
 	_world.spawn({"kind": {"model": "small_fish", "label": "Fish fry", "tier": 1, "density": 0.12,
 			"whole": _shelter, "reason": "Fry hatch under the overhang and dart out across the pool.",
-			"lift": 0.3},
+			"lift": 0.3, "build": _swim},
 		"from": [NURSERY], "sizes": Vector2(0.55, 0.9), "tiers": Vector2i(1, 2),
 		"rate": 0.8, "limit": 4, "lifetime": 18.0, "move": _dart})
 	_world.spawn({"kind": {"model": "small_fish", "label": "Blenny", "tier": 2, "density": 0.09,
 			"whole": _water, "reason": "Blennies nose in through the spill and loop over the open sand.",
-			"lift": 0.3},
+			"lift": 0.3, "build": _swim},
 		"from": SPILL, "sizes": Vector2(1.3, 1.8), "tiers": Vector2i(2, 3),
 		"rate": 0.45, "limit": 4, "lifetime": 45.0, "move": _loop})
 	_world.spawn({"kind": {"model": "crab_body", "label": "Shore crab", "tier": 3, "density": 0.09,
